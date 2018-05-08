@@ -32,7 +32,7 @@ exe = EXE(
     debug=False,
     strip=False,
     upx=True,
-    runtime_tmpdir=None,
+    runtime_tmpdir='temp',
     console=False,
     icon='labelme/icons/icon.ico',
 )
