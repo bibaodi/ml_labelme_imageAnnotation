@@ -4,7 +4,7 @@ from labelme.lib import distance
 from labelme import logger
 ##bibaodi--begin for display labelText on the polygon
 from labelme.lib import labelText_On_Polygon
-from shapely.geometry import Polygon
+from polylabel import polylabel
 ##bibaodi--end
 # TODO(unknown):
 # - [opt] Store paths instead of creating new ones at each paint.
@@ -115,16 +115,15 @@ class Shape(object):
         polygon_points = []
 
         for point in self.points:
-            polygon_points.append((point.x(), point.y()))
+            polygon_points.append([int(point.x()), int(point.y())])
         try:
-            polygon = Polygon(polygon_points)
-            x = polygon.representative_point().x
-            y = polygon.representative_point().y
+            p = polylabel.polylabel(polygon_points, precision=1.0)
         except Exception as e:
             print(e)
-            return -1, -1
+            return [-1, -1]
         else:
-            return x, y
+            return p
+
 
     def getAbbreviationInLabel(self):
         colon_index = 0
@@ -142,8 +141,8 @@ class Shape(object):
         if labelText_On_Polygon.get() and self.points:
             if not self.isClosed():
                 return
-            re_ponit_x, re_ponit_y = self.getPolygonRepresetativePoint()
-            if(-1 == re_ponit_x and -1 == re_ponit_y):
+            re_ponit = self.getPolygonRepresetativePoint()
+            if(-1 == re_ponit[0] and -1 == re_ponit[1]):
                 return
             color = self.select_line_color \
                 if self.selected else self.line_color
@@ -157,8 +156,8 @@ class Shape(object):
             painter.setFont(font)
 
             text = self.getAbbreviationInLabel()
-            center_x = re_ponit_x - painter.fontMetrics().width(text) / 2
-            center_y = re_ponit_y + painter.fontMetrics().height() / 2
+            center_x = re_ponit[0] - painter.fontMetrics().width(text) / 2
+            center_y = re_ponit[1] + painter.fontMetrics().height() / 2
 
             painter.drawText(center_x, center_y, text)
 ###bibaodi------end

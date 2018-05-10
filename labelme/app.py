@@ -202,6 +202,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.canvas.zoomRequest.connect(self.zoomRequest)
 
         scrollArea = QtWidgets.QScrollArea()
+        scrollArea.setStyleSheet("background-color: black;") #bibaodi add for change background-color
         scrollArea.setWidget(self.canvas)
         scrollArea.setWidgetResizable(True)
         self.scrollBars = {
