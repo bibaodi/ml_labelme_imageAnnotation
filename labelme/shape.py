@@ -2,8 +2,10 @@ from qtpy import QtGui
 
 from labelme.lib import distance
 from labelme import logger
-
-
+##bibaodi--begin for display labelText on the polygon
+from labelme.lib import labelText_On_Polygon
+from shapely.geometry import Polygon
+##bibaodi--end
 # TODO(unknown):
 # - [opt] Store paths instead of creating new ones at each paint.
 
@@ -107,6 +109,59 @@ class Shape(object):
                 color = self.select_fill_color \
                     if self.selected else self.fill_color
                 painter.fillPath(line_path, color)
+				
+###bibaodi--begin for display labelText on the polygon
+    def getPolygonRepresetativePoint(self):
+        polygon_points = []
+
+        for point in self.points:
+            polygon_points.append((point.x(), point.y()))
+        try:
+            polygon = Polygon(polygon_points)
+            x = polygon.representative_point().x
+            y = polygon.representative_point().y
+        except Exception as e:
+            print(e)
+            return -1, -1
+        else:
+            return x, y
+
+    def getAbbreviationInLabel(self):
+        colon_index = 0
+        try:
+            colon_index = self.label.find(':')
+        except Exception as e:
+            print(e)
+
+        if colon_index > 0:
+            return self.label[colon_index + 1:]
+        else:
+            return self.label
+
+    def paintText(self, painter):
+        if labelText_On_Polygon.get() and self.points:
+            if not self.isClosed():
+                return
+            re_ponit_x, re_ponit_y = self.getPolygonRepresetativePoint()
+            if(-1 == re_ponit_x and -1 == re_ponit_y):
+                return
+            color = self.select_line_color \
+                if self.selected else self.line_color
+
+            pen = QtGui.QPen(color)
+            pen.setWidth(max(1, int(round(2.0 / self.scale))))
+            painter.setPen(pen)
+
+            font = QtGui.QFont('Decorative')
+            font.setPixelSize(14)
+            painter.setFont(font)
+
+            text = self.getAbbreviationInLabel()
+            center_x = re_ponit_x - painter.fontMetrics().width(text) / 2
+            center_y = re_ponit_y + painter.fontMetrics().height() / 2
+
+            painter.drawText(center_x, center_y, text)
+###bibaodi------end
 
     def drawVertex(self, path, i):
         d = self.point_size / self.scale

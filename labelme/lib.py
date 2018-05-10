@@ -5,6 +5,14 @@ from qtpy import QtCore
 from qtpy import QtGui
 from qtpy import QtWidgets
 
+##bibaodi--begin for display labelText on the polygon
+class labelText_On_Polygon:
+    switch = True
+    def set(value):
+        labelText_On_Polygon.switch = value
+    def get():
+        return labelText_On_Polygon.switch
+##bibaodi--end
 
 here = osp.dirname(osp.abspath(__file__))
 

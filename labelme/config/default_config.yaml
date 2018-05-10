@@ -2,9 +2,10 @@ auto_save: false
 store_data: true
 
 labels: null
-sort_labels: true
+sort_labels: false
 validate_label: null
 show_label_text_field: true
+labeltext_on_polygon_switch: true
 
 shortcuts:
   close: Ctrl+W
