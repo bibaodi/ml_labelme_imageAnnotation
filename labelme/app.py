@@ -27,13 +27,13 @@ from labelme.lib import fmtShortcut
 from labelme.lib import newAction
 from labelme.lib import newIcon
 from labelme.lib import struct
+from labelme.lib import labelText_On_Polygon
 from labelme import logger
 from labelme.shape import DEFAULT_FILL_COLOR
 from labelme.shape import DEFAULT_LINE_COLOR
 from labelme.shape import Shape
 from labelme.toolBar import ToolBar
 from labelme.zoomWidget import ZoomWidget
-
 
 # FIXME
 # - [medium] Set max zoom value to something big enough for FitWidth/Window
@@ -127,6 +127,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             config = get_config()
         self._config = config
 
+        labelText_On_Polygon.switch = self._config['labeltext_on_polygon']
         super(MainWindow, self).__init__()
         self.setWindowTitle(__appname__)
 
@@ -198,6 +199,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.canvas.zoomRequest.connect(self.zoomRequest)
 
         scrollArea = QtWidgets.QScrollArea()
+        scrollArea.setStyleSheet("background-color: black;") #bibaodi add for change background-color
         scrollArea.setWidget(self.canvas)
         scrollArea.setWidgetResizable(True)
         self.scrollBars = {
@@ -277,6 +279,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         showAll = action('&Show\nPolygons',
                          functools.partial(self.togglePolygons, True),
                          icon='eye', tip='Show all polygons', enabled=False)
+
+        showLabelTextOnPolygons = action(
+            '&Show\nLabelText On Polygons',
+            functools.partial(self.toggleTextOnPolygons),
+            icon='text-on-polygon', tip='toggle Text On Polygons',
+            checkable=True, enabled=True)
 
         help = action('&Tutorial', self.tutorial, icon='help',
                       tip='Show tutorial page')
@@ -381,6 +389,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         addActions(self.menus.view, (
             labels, None,
             hideAll, showAll, None,
+            showLabelTextOnPolygons, None,
             zoomIn, zoomOut, zoomOrg, None,
             fitWindow, fitWidth))
 
@@ -807,6 +816,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
     def togglePolygons(self, value):
         for item, shape in self.labelList.itemsToShapes:
             item.setCheckState(Qt.Checked if value else Qt.Unchecked)
+
+    def toggleTextOnPolygons(self):
+        labelText_On_Polygon.switch = not labelText_On_Polygon.switch
+        self.repaint()
 
     def loadFile(self, filename=None):
         """Load the specified file, or the last opened file if None."""

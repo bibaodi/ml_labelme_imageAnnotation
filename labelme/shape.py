@@ -2,11 +2,11 @@ from qtpy import QtGui
 
 from labelme.lib import distance
 from labelme import logger
-
+from labelme.lib import labelText_On_Polygon
+from polylabel import polylabel
 
 # TODO(unknown):
 # - [opt] Store paths instead of creating new ones at each paint.
-
 
 DEFAULT_LINE_COLOR = QtGui.QColor(0, 255, 0, 128)
 DEFAULT_FILL_COLOR = QtGui.QColor(255, 0, 0, 128)
@@ -107,6 +107,56 @@ class Shape(object):
                 color = self.select_fill_color \
                     if self.selected else self.fill_color
                 painter.fillPath(line_path, color)
+
+    def getPolygonRepresetativePoint(self):
+        polygon_points = []
+
+        for point in self.points:
+            polygon_points.append([int(point.x()), int(point.y())])
+        try:
+            p = polylabel.polylabel(polygon_points, precision=1.0)
+        except Exception as e:
+            print(e)
+            return [-1, -1]
+        else:
+            return p
+
+
+    def getAbbreviationInLabel(self):
+        colon_index = 0
+        try:
+            colon_index = self.label.find(':')
+        except Exception as e:
+            print(e)
+
+        if colon_index > 0:
+            return self.label[colon_index + 1:]
+        else:
+            return self.label
+
+    def paintText(self, painter):
+        if labelText_On_Polygon.switch and self.points:
+            if not self.isClosed():
+                return
+            re_ponit = self.getPolygonRepresetativePoint()
+            if(-1 == re_ponit[0] and -1 == re_ponit[1]):
+                return
+            color = self.select_line_color \
+                if self.selected else self.line_color
+
+            pen = QtGui.QPen(color)
+            pen.setWidth(max(1, int(round(2.0 / self.scale))))
+            painter.setPen(pen)
+
+            font = QtGui.QFont('Decorative')
+            font.setPixelSize(14)
+            painter.setFont(font)
+
+            text = self.getAbbreviationInLabel()
+            center_x = re_ponit[0] - painter.fontMetrics().width(text) / 2
+            center_y = re_ponit[1] + painter.fontMetrics().height() / 2
+
+            painter.drawText(center_x, center_y, text)
 
     def drawVertex(self, path, i):
         d = self.point_size / self.scale
