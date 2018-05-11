@@ -5,7 +5,7 @@ labels: null
 sort_labels: false
 validate_label: null
 show_label_text_field: true
-labeltext_on_polygon_switch: true
+labeltext_on_polygon: true
 
 shortcuts:
   close: Ctrl+W

@@ -5,14 +5,9 @@ from qtpy import QtCore
 from qtpy import QtGui
 from qtpy import QtWidgets
 
-##bibaodi--begin for display labelText on the polygon
+#TODO(将全局变量的方式修改为与配置文件变量记录方式一致)
 class labelText_On_Polygon:
-    switch = True
-    def set(value):
-        labelText_On_Polygon.switch = value
-    def get():
-        return labelText_On_Polygon.switch
-##bibaodi--end
+    switch = False
 
 here = osp.dirname(osp.abspath(__file__))
 

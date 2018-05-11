@@ -2,13 +2,11 @@ from qtpy import QtGui
 
 from labelme.lib import distance
 from labelme import logger
-##bibaodi--begin for display labelText on the polygon
 from labelme.lib import labelText_On_Polygon
 from polylabel import polylabel
-##bibaodi--end
+
 # TODO(unknown):
 # - [opt] Store paths instead of creating new ones at each paint.
-
 
 DEFAULT_LINE_COLOR = QtGui.QColor(0, 255, 0, 128)
 DEFAULT_FILL_COLOR = QtGui.QColor(255, 0, 0, 128)
@@ -109,8 +107,7 @@ class Shape(object):
                 color = self.select_fill_color \
                     if self.selected else self.fill_color
                 painter.fillPath(line_path, color)
-				
-###bibaodi--begin for display labelText on the polygon
+
     def getPolygonRepresetativePoint(self):
         polygon_points = []
 
@@ -138,7 +135,7 @@ class Shape(object):
             return self.label
 
     def paintText(self, painter):
-        if labelText_On_Polygon.get() and self.points:
+        if labelText_On_Polygon.switch and self.points:
             if not self.isClosed():
                 return
             re_ponit = self.getPolygonRepresetativePoint()
@@ -160,7 +157,6 @@ class Shape(object):
             center_y = re_ponit[1] + painter.fontMetrics().height() / 2
 
             painter.drawText(center_x, center_y, text)
-###bibaodi------end
 
     def drawVertex(self, path, i):
         d = self.point_size / self.scale
