@@ -5,10 +5,6 @@ from qtpy import QtCore
 from qtpy import QtGui
 from qtpy import QtWidgets
 
-
-class labelText_On_Polygon:
-    switch = False
-
 here = osp.dirname(osp.abspath(__file__))
 
 

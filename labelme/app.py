@@ -27,7 +27,6 @@ from labelme.lib import fmtShortcut
 from labelme.lib import newAction
 from labelme.lib import newIcon
 from labelme.lib import struct
-from labelme.lib import labelText_On_Polygon
 from labelme import logger
 from labelme.shape import DEFAULT_FILL_COLOR
 from labelme.shape import DEFAULT_LINE_COLOR
@@ -127,7 +126,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             config = get_config()
         self._config = config
 
-        labelText_On_Polygon.switch = self._config['labeltext_on_polygon']
+        Shape.label_text_on_polygon = self._config['labeltext_on_polygon']
         super(MainWindow, self).__init__()
         self.setWindowTitle(__appname__)
 
@@ -274,10 +273,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                       'Undo last add and edit of shape', enabled=False)
 
         hideAll = action('&Hide\nPolygons',
-                         functools.partial(self.togglePolygons, False),
+                         functools.partial(self.togglePolygons, False), shortcuts['hide_all_polygons'],
                          icon='eye', tip='Hide all polygons', enabled=False)
         showAll = action('&Show\nPolygons',
-                         functools.partial(self.togglePolygons, True),
+                         functools.partial(self.togglePolygons, True), shortcuts['show_all_polygons'],
                          icon='eye', tip='Show all polygons', enabled=False)
 
         showLabelTextOnPolygons = action(
@@ -678,6 +677,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
     def loadShapes(self, shapes):
         for shape in shapes:
             self.addLabel(shape)
+        for item, shape in self.labelList.itemsToShapes:
+            item.setCheckState(Qt.Checked if Shape.show_all_polygon else Qt.Unchecked)
         self.canvas.loadShapes(shapes)
 
     def loadLabels(self, shapes):
@@ -814,11 +815,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.adjustScale()
 
     def togglePolygons(self, value):
+        Shape.show_all_polygon = value
         for item, shape in self.labelList.itemsToShapes:
             item.setCheckState(Qt.Checked if value else Qt.Unchecked)
 
     def toggleTextOnPolygons(self):
-        labelText_On_Polygon.switch = not labelText_On_Polygon.switch
+        Shape.label_text_on_polygon = not Shape.label_text_on_polygon
         self.repaint()
 
     def loadFile(self, filename=None):

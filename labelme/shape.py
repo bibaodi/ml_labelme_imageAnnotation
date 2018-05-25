@@ -2,7 +2,6 @@ from qtpy import QtGui
 
 from labelme.lib import distance
 from labelme import logger
-from labelme.lib import labelText_On_Polygon
 from polylabel import polylabel
 
 # TODO(unknown):
@@ -32,6 +31,9 @@ class Shape(object):
     point_type = P_ROUND
     point_size = 8
     scale = 1.0
+    label_text_on_polygon = True
+    show_all_polygon = True
+    show_wide_line = False
 
     def __init__(self, label=None, line_color=None):
         self.label = label
@@ -135,7 +137,7 @@ class Shape(object):
             return self.label
 
     def paintText(self, painter):
-        if labelText_On_Polygon.switch and self.points:
+        if Shape.label_text_on_polygon and self.points:
             if not self.isClosed():
                 return
             re_ponit = self.getPolygonRepresetativePoint()

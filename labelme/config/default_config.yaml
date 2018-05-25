@@ -1,5 +1,5 @@
 auto_save: false
-store_data: true
+store_data: false
 
 labels: null
 sort_labels: false
@@ -33,3 +33,7 @@ shortcuts:
   edit_label: Ctrl+E
   edit_line_color: Ctrl+L
   edit_fill_color: Ctrl+Shift+L
+
+
+  show_all_polygons: S
+  hide_all_polygons: W
