@@ -102,8 +102,16 @@ class Shape(object):
             if self.isClosed():
                 line_path.lineTo(self.points[0])
 
-            painter.drawPath(line_path)
+
             painter.drawPath(vrtx_path)
+            if Shape.show_wide_line:
+                newcolor = QtGui.QColor(color.red(), color.green(), color.blue(), 64)
+                pen.setColor(newcolor)
+                pen.setWidth(14)
+                painter.setPen(pen)
+                painter.drawPath(line_path)
+            else:
+                painter.drawPath(line_path)
             painter.fillPath(vrtx_path, self.vertex_fill_color)
             if self.fill:
                 color = self.select_fill_color \
