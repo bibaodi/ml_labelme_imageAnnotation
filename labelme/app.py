@@ -272,10 +272,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         undo = action('Undo', self.undoShapeEdit, shortcuts['undo'], 'undo',
                       'Undo last add and edit of shape', enabled=False)
 
-        hideAll = action(u'显示所有标注',
+        hideAll = action(u'隐藏所有标注',
                          functools.partial(self.togglePolygons, False), shortcuts['hide_all_polygons'],
                          icon='eye', tip='Hide all polygons', enabled=False)
-        showAll = action(u'隐藏所有标注',
+        showAll = action(u'显示所有标注',
                          functools.partial(self.togglePolygons, True), shortcuts['show_all_polygons'],
                          icon='eye', tip='Show all polygons', enabled=False)
 
@@ -286,7 +286,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             checkable=True, enabled=False)
 
         changePolygonLine2Wide = action(
-            u'精度检查',
+            u'边界审查',
             self.toggleWideLine, shortcuts['show_wide_line'],
             icon='ruler', tip=u'将线条宽度改为精度允许范围',
             checkable=True, enabled=False)
