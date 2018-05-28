@@ -104,7 +104,7 @@ class Shape(object):
 
 
             painter.drawPath(vrtx_path)
-			painter.fillPath(vrtx_path, self.vertex_fill_color)
+            painter.fillPath(vrtx_path, self.vertex_fill_color)
 			
             if Shape.show_wide_line:
                 newcolor = QtGui.QColor(color.red(), color.green(), color.blue(), 64)
