@@ -272,18 +272,24 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         undo = action('Undo', self.undoShapeEdit, shortcuts['undo'], 'undo',
                       'Undo last add and edit of shape', enabled=False)
 
-        hideAll = action('&Hide\nPolygons',
+        hideAll = action(u'隐藏所有标注',
                          functools.partial(self.togglePolygons, False), shortcuts['hide_all_polygons'],
                          icon='eye', tip='Hide all polygons', enabled=False)
-        showAll = action('&Show\nPolygons',
+        showAll = action(u'显示所有标注',
                          functools.partial(self.togglePolygons, True), shortcuts['show_all_polygons'],
                          icon='eye', tip='Show all polygons', enabled=False)
 
         showLabelTextOnPolygons = action(
-            '&Show\nLabelText On Polygons',
-            functools.partial(self.toggleTextOnPolygons),
+            u'显示标签名称',
+            self.toggleTextOnPolygons,
             icon='text-on-polygon', tip='toggle Text On Polygons',
-            checkable=True, enabled=True)
+            checkable=True, enabled=False)
+
+        changePolygonLine2Wide = action(
+            u'边界审查',
+            self.toggleWideLine, shortcuts['show_wide_line'],
+            icon='ruler', tip=u'将线条宽度改为精度允许范围',
+            checkable=True, enabled=False)
 
         help = action('&Tutorial', self.tutorial, icon='help',
                       tip='Show tutorial page')
@@ -370,7 +376,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 undo, undoLastPoint,
             ),
             onLoadActive=(close, createMode, editMode),
-            onShapesPresent=(saveAs, hideAll, showAll),
+            onShapesPresent=(saveAs, hideAll, showAll, showLabelTextOnPolygons, changePolygonLine2Wide),
         )
 
         self.menus = struct(
@@ -388,7 +394,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         addActions(self.menus.view, (
             labels, None,
             hideAll, showAll, None,
-            showLabelTextOnPolygons, None,
+            showLabelTextOnPolygons, changePolygonLine2Wide, None,
             zoomIn, zoomOut, zoomOrg, None,
             fitWindow, fitWidth))
 
@@ -663,6 +669,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         item.setCheckState(Qt.Checked)
         self.labelList.itemsToShapes.append((item, shape))
         self.labelList.addItem(item)
+        self.labelList.sortItems()
+
         if not self.uniqLabelList.findItems(shape.label, Qt.MatchExactly):
             self.uniqLabelList.addItem(shape.label)
             self.uniqLabelList.sortItems()
@@ -821,6 +829,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
     def toggleTextOnPolygons(self):
         Shape.label_text_on_polygon = not Shape.label_text_on_polygon
+        self.repaint()
+
+    def toggleWideLine(self):
+        Shape.show_wide_line = not Shape.show_wide_line
         self.repaint()
 
     def loadFile(self, filename=None):
