@@ -290,6 +290,14 @@ class Canvas(QtWidgets.QWidget):
             self.current.popPoint()
             self.finalise()
 
+    def addOneShape(self, shape):
+            self.deSelectShape()
+            self.shapes.append(shape)
+            self.storeShapes()
+            shape.selected = True
+            self.selectedShape = shape
+
+            return shape
     def selectShape(self, shape):
         self.deSelectShape()
         shape.selected = True

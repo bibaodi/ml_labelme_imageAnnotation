@@ -5,6 +5,7 @@ import re
 import sys
 import warnings
 import webbrowser
+import json
 
 from qtpy import QT_VERSION
 from qtpy import QtCore
@@ -198,7 +199,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.canvas.zoomRequest.connect(self.zoomRequest)
 
         scrollArea = QtWidgets.QScrollArea()
-        scrollArea.setStyleSheet("background-color: black;") #bibaodi add for change background-color
+        scrollArea.setStyleSheet("color:green;background-color: black;") #bibaodi add for change background-color
         scrollArea.setWidget(self.canvas)
         scrollArea.setWidgetResizable(True)
         self.scrollBars = {
@@ -291,6 +292,13 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             icon='ruler', tip=u'将线条宽度改为精度允许范围',
             checkable=True, enabled=False)
 
+        copyShapesToClipboard = action(u'复制',
+                                       self.shapesCopy, shortcuts['copy_shape'],
+                                       icon='copy2', enabled=True)
+        pasteShapesFromClipboard = action(u'粘贴',
+                                          self.shapesPaste, shortcuts['paste_shape'],
+                                          icon='paste2', enabled=True)
+
         help = action('&Tutorial', self.tutorial, icon='help',
                       tip='Show tutorial page')
 
@@ -368,8 +376,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             zoomActions=zoomActions,
             fileMenuActions=(open_, opendir, save, saveAs, close, quit),
             tool=(),
-            editMenu=(edit, copy, delete, None, undo, undoLastPoint,
-                      None, color1, color2),
+            editMenu=(edit, copy, delete, None,
+                      undo, undoLastPoint, None,
+                      copyShapesToClipboard, pasteShapesFromClipboard, None,
+                      color1, color2),
             menu=(
                 createMode, editMode, edit, copy,
                 delete, shapeLineColor, shapeFillColor,
@@ -834,6 +844,39 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
     def toggleWideLine(self):
         Shape.show_wide_line = not Shape.show_wide_line
         self.repaint()
+
+    def format_shapes(self, ss):
+        dl = []
+        for s in ss:
+            d = dict(label=str(s.label),
+                        line_color=s.line_color.getRgb(),
+                        fill_color=s.fill_color.getRgb(),
+                        points=[(p.x(), p.y()) for p in s.points])
+            dl.append(d)
+        j = json.dumps(dl)
+        return j
+
+    def shapesCopy(self):
+        if self.canvas.selectedShape:
+            cb = QtWidgets.QApplication.clipboard()
+            s = self.format_shape(self.canvas.selectedShape)
+            cb.setText(s)
+
+    def shapesPaste(self):
+        try:
+            text = QtWidgets.QApplication.clipboard().text()
+
+            dl = json.loads(text)
+            for d in dl:
+                s = Shape(label=d['label'])
+                for x, y in d['points']:
+                    s.addPoint(QtCore.QPointF(x, y))
+                s.close()
+                self.addLabel(self.canvas.addOneShape(s))
+                self.shapeSelectionChanged(True)
+                self.setDirty()
+        except Exception as e:
+            print(e)
 
     def loadFile(self, filename=None):
         """Load the specified file, or the last opened file if None."""
