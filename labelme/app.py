@@ -845,16 +845,14 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         Shape.show_wide_line = not Shape.show_wide_line
         self.repaint()
 
-    def format_shapes(self, ss):
-        dl = []
-        for s in ss:
-            d = dict(label=str(s.label),
-                        line_color=s.line_color.getRgb(),
-                        fill_color=s.fill_color.getRgb(),
-                        points=[(p.x(), p.y()) for p in s.points])
-            dl.append(d)
-        j = json.dumps(dl)
+    def format_shape(self, s):
+        d = dict(label=str(s.label),
+                    points=[(p.x(), p.y()) for p in s.points])
+        lst = [d]
+        j = json.dumps(lst)
         return j
+
+
 
     def shapesCopy(self):
         if self.canvas.selectedShape:
