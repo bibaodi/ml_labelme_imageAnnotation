@@ -171,7 +171,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             "Press 'Esc' to deselect.")
         if self._config['labels']:
             self.uniqLabelList.addItems(self._config['labels'])
-            self.uniqLabelList.sortItems()
+            if self._config['sort_labels']:
+                self.uniqLabelList.sortItems()
         self.labelsdock = QtWidgets.QDockWidget(u'Label List', self)
         self.labelsdock.setObjectName(u'Label List')
         self.labelsdock.setWidget(self.uniqLabelList)
@@ -639,7 +640,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.setDirty()
         if not self.uniqLabelList.findItems(text, Qt.MatchExactly):
             self.uniqLabelList.addItem(text)
-            self.uniqLabelList.sortItems()
+            if self._config['sort_labels']:
+                self.uniqLabelList.sortItems()
 
     def fileSelectionChanged(self):
         items = self.fileListWidget.selectedItems()
@@ -683,7 +685,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
         if not self.uniqLabelList.findItems(shape.label, Qt.MatchExactly):
             self.uniqLabelList.addItem(shape.label)
-            self.uniqLabelList.sortItems()
+            if self._config['sort_labels']:
+                self.uniqLabelList.sortItems()
         self.labelDialog.addLabelHistory(item.text())
         for action in self.actions.onShapesPresent:
             action.setEnabled(True)
