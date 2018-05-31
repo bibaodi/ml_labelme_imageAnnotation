@@ -1284,7 +1284,7 @@ def main():
                         help='comma separated list of labels OR file '
                         'containing one label per line')
     parser.add_argument('--nosortlabels', dest='sort_labels',
-                        action='store_true', help='stop sorting labels')
+                        action='store_false', help='stop sorting labels')
     parser.add_argument('--validatelabel', dest='validate_label',
                         choices=['exact', 'instance'],
                         help='label validation types')
