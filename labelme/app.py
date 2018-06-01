@@ -148,7 +148,6 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.lastOpenDir = None
 
         self.labelList.itemActivated.connect(self.labelSelectionChanged)
-        #self.labelList.itemSelectionChanged.connect(self.labelsSelectionChanged)
         self.labelList.itemClicked.connect(self.labelSelectionChanged)
         self.labelList.itemDoubleClicked.connect(self.editLabel)
         self.labelList.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
@@ -780,30 +779,6 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             shape = self.labelList.get_shape_from_item(item)
             self.canvas.selectShape(shape)
 
-    def labelsSelectionChanged(self):
-        """2 scenarios can enter the function:
-        1. user click the labelList, item's selection changed, the event signal was emit
-        2. user select the shape in canvas, the canvas change shape state then emit a event signal
-        """
-        modifiers = QtWidgets.QApplication.keyboardModifiers()
-        if modifiers == QtCore.Qt.ControlModifier:#in senorior 2 it is good
-            #if len(self.canvas.selectedShapes) > 1: #when more than 1 shape were seleted , user click item , nothing happened
-            return
-        else:
-            ####in scenatio 1 it is good.
-            items = self.labelList.selectedItems()
-            for i in range(self.labelList.count()):
-                item = self.labelList.item(i)
-                shape = self.labelList.get_shape_from_item(item)
-                if item in items:
-                    if shape not in self.canvas.selectedShapes:
-                        shape.selected = True
-                        self.canvas.selectedShapes.append(shape)
-                else:
-                    shape.selected = False
-            self._noSelectionSlot = True
-            self.repaint()
-
     def labelItemChanged(self, item):
         shape = self.labelList.get_shape_from_item(item)
         label = str(item.text())
@@ -921,8 +896,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             cb.setText(s)
 
     def shapesPaste(self):
+        text = QtWidgets.QApplication.clipboard().text()
         try:
-            text = QtWidgets.QApplication.clipboard().text()
             dl = json.loads(text)
             for d in dl:
                 s = Shape(label=d['label'])
@@ -930,11 +905,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                     s.addPoint(QtCore.QPointF(x, y))
                 s.close()
                 self.addLabel(self.canvas.addOneShape(s))
+        except Exception as e:
+            print("function[shapesPaste]:", e)
+        else:
             self.shapesSelectionChanged(True)
             self.setDirty()
-        except Exception as e:
-            print(e)
-        self.repaint()
+            self.repaint()
 
     def selectAllPolygons_(self):
         self.canvas.selectedShapes.clear()
