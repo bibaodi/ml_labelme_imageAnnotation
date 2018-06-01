@@ -314,7 +314,6 @@ class Canvas(QtWidgets.QWidget):
             return shape
 
     def selectShape(self, shape):
-        print("canvas.selectShape...")
         self.deSelectShape()
         shape.selected = True
         self.selectedShape = shape

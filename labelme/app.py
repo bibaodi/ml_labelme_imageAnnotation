@@ -680,13 +680,15 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.actions.shapeFillColor.setEnabled(selected)
 
     def shapesSelectionChanged(self, selected=False):
-        print("shapesSelectionChanged...")
         self.labelList.clearSelection()
         for shape in self.canvas.selectedShapes:
             if shape and shape.selected:
                 item = self.labelList.get_item_from_shape(shape)
+            try:
                 if not item.isSelected():
                     item.setSelected(True)
+            except Exception as e:
+                print("shapesSelectionChanged:", e)
 
         if len(self.canvas.selectedShapes) > 1:
             selected = False
@@ -783,10 +785,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         1. user click the labelList, item's selection changed, the event signal was emit
         2. user select the shape in canvas, the canvas change shape state then emit a event signal
         """
-        print("labelsSelectionChanged...")
-
         modifiers = QtWidgets.QApplication.keyboardModifiers()
-        from_shape_sig = False
         if modifiers == QtCore.Qt.ControlModifier:#in senorior 2 it is good
             #if len(self.canvas.selectedShapes) > 1: #when more than 1 shape were seleted , user click item , nothing happened
             return
@@ -794,7 +793,6 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             ####in scenatio 1 it is good.
             items = self.labelList.selectedItems()
             for i in range(self.labelList.count()):
-                print("item:%d" %i)
                 item = self.labelList.item(i)
                 shape = self.labelList.get_shape_from_item(item)
                 if item in items:
@@ -803,7 +801,6 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                         self.canvas.selectedShapes.append(shape)
                 else:
                     shape.selected = False
-                    from_shape_sig = True
             self._noSelectionSlot = True
             self.repaint()
 
@@ -918,10 +915,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         for s in self.canvas.shapes:
             if s.selected:
                 shapes.append(s)
-
         ret, s = self.format_shape(shapes)
         if ret:
-            print(s)
             cb = QtWidgets.QApplication.clipboard()
             cb.setText(s)
 
@@ -942,6 +937,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.repaint()
 
     def selectAllPolygons_(self):
+        self.canvas.selectedShapes.clear()
         for s in self.canvas.shapes:
             if s not in self.canvas.selectedShapes:
                 s.selected = True
