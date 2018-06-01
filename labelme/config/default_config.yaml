@@ -40,3 +40,4 @@ shortcuts:
   show_wide_line: L
   copy_shape: Ctrl+C
   paste_shape: Ctrl+V
+  select_all_shapes: Ctrl+A
