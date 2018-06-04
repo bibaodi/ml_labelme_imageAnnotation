@@ -148,8 +148,9 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.lastOpenDir = None
 
         self.labelList.itemActivated.connect(self.labelSelectionChanged)
-        self.labelList.itemSelectionChanged.connect(self.labelSelectionChanged)
+        self.labelList.itemClicked.connect(self.labelSelectionChanged)
         self.labelList.itemDoubleClicked.connect(self.editLabel)
+        self.labelList.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
         # Connect to itemChanged to detect checkbox changes.
         self.labelList.itemChanged.connect(self.labelItemChanged)
         self.labelList.setDragDropMode(
@@ -211,7 +212,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
         self.canvas.newShape.connect(self.newShape)
         self.canvas.shapeMoved.connect(self.setDirty)
-        self.canvas.selectionChanged.connect(self.shapeSelectionChanged)
+        self.canvas.selectionChanged.connect(self.shapesSelectionChanged)
         self.canvas.drawingPolygon.connect(self.toggleDrawingSensitive)
 
         self.setCentralWidget(scrollArea)
@@ -292,6 +293,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             self.toggleWideLine, shortcuts['show_wide_line'],
             icon='ruler', tip=u'将线条宽度改为精度允许范围',
             checkable=True, enabled=False)
+        selectAllPolygons = action(
+            u'全选', self.selectAllPolygons_, shortcuts['select_all_shapes'],
+            icon='select_all', checkable=True, enabled=True
+        )
 
         copyShapesToClipboard = action(u'复制',
                                        self.shapesCopy, shortcuts['copy_shape'],
@@ -379,7 +384,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             tool=(),
             editMenu=(edit, copy, delete, None,
                       undo, undoLastPoint, None,
-                      copyShapesToClipboard, pasteShapesFromClipboard, None,
+                      copyShapesToClipboard, pasteShapesFromClipboard, selectAllPolygons, None,
                       color1, color2),
             menu=(
                 createMode, editMode, edit, copy,
@@ -675,6 +680,25 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.actions.shapeLineColor.setEnabled(selected)
         self.actions.shapeFillColor.setEnabled(selected)
 
+    def shapesSelectionChanged(self, selected=False):
+        self.labelList.clearSelection()
+        for shape in self.canvas.selectedShapes:
+            if shape and shape.selected:
+                item = self.labelList.get_item_from_shape(shape)
+            try:
+                if not item.isSelected():
+                    item.setSelected(True)
+            except Exception as e:
+                print("shapesSelectionChanged:", e)
+
+        if len(self.canvas.selectedShapes) > 1:
+            selected = False
+        self.actions.delete.setEnabled(selected)
+        self.actions.copy.setEnabled(selected)
+        self.actions.edit.setEnabled(selected)
+        self.actions.shapeLineColor.setEnabled(selected)
+        self.actions.shapeFillColor.setEnabled(selected)
+
     def addLabel(self, shape):
         item = QtWidgets.QListWidgetItem(shape.label)
         item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
@@ -744,9 +768,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             return False
 
     def copySelectedShape(self):
-        self.addLabel(self.canvas.copySelectedShape())
-        # fix copy and delete
-        self.shapeSelectionChanged(True)
+        try:
+            self.addLabel(self.canvas.copySelectedShape())
+        except Exception as e:
+            print("function[copySelectedShape] error:", e)
+        else:
+            self.shapeSelectionChanged(True)
 
     def labelSelectionChanged(self):
         item = self.currentItem()
@@ -848,25 +875,32 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         Shape.show_wide_line = not Shape.show_wide_line
         self.repaint()
 
-    def format_shape(self, s):
-        d = dict(label=str(s.label),
-                    points=[(p.x(), p.y()) for p in s.points])
-        lst = [d]
+    def format_shape(self, shapes):
+        if (not isinstance(shapes, list)) or (len(shapes) < 1):
+            return False, ""
+        lst = []
+        for s in shapes:
+            d = dict(label=str(s.label),
+                     points=[(p.x(), p.y()) for p in s.points])
+            lst.append(d)
         j = json.dumps(lst)
-        return j
-
-
+        return True, j
 
     def shapesCopy(self):
-        if self.canvas.selectedShape:
+        if len(self.canvas.shapes) < 1:
+            return
+        shapes = []
+        for s in self.canvas.shapes:
+            if s.selected:
+                shapes.append(s)
+        ret, s = self.format_shape(shapes)
+        if ret:
             cb = QtWidgets.QApplication.clipboard()
-            s = self.format_shape(self.canvas.selectedShape)
             cb.setText(s)
 
     def shapesPaste(self):
+        text = QtWidgets.QApplication.clipboard().text()
         try:
-            text = QtWidgets.QApplication.clipboard().text()
-
             dl = json.loads(text)
             for d in dl:
                 s = Shape(label=d['label'])
@@ -874,10 +908,24 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                     s.addPoint(QtCore.QPointF(x, y))
                 s.close()
                 self.addLabel(self.canvas.addOneShape(s))
-                self.shapeSelectionChanged(True)
-                self.setDirty()
         except Exception as e:
-            print(e)
+            print("function[shapesPaste]:", e)
+        else:
+            self.shapesSelectionChanged(True)
+            self.setDirty()
+            self.repaint()
+
+    def selectAllPolygons_(self):
+        self.canvas.selectedShapes.clear()
+        for s in self.canvas.shapes:
+            if s not in self.canvas.selectedShapes:
+                s.selected = True
+                self.canvas.selectedShapes.append(s)
+
+        if len(self.canvas.selectedShapes) > 0:
+            self.canvas.selectedShape = self.canvas.selectedShapes[0]
+            self.canvas.selectionChanged.emit(True)
+            self.repaint()
 
     def loadFile(self, filename=None):
         """Load the specified file, or the last opened file if None."""
@@ -1176,6 +1224,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                                                 yes | no):
             self.remLabel(self.canvas.deleteSelected())
             self.setDirty()
+            self.shapeSelectionChanged(False)  # disable delete/copy button
             if self.noShapes():
                 for action in self.actions.onShapesPresent:
                     action.setEnabled(False)

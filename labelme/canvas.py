@@ -40,6 +40,7 @@ class Canvas(QtWidgets.QWidget):
         self.shapesBackups = []
         self.current = None
         self.selectedShape = None  # save the selected shape here
+        self.selectedShapes = []  # save the selected shapes here for multi-select
         self.selectedShapeCopy = None
         self.lineColor = QtGui.QColor(0, 0, 255)
         self.line = Shape(line_color=self.lineColor)
@@ -214,7 +215,10 @@ class Canvas(QtWidgets.QWidget):
             pos = self.transformPos(ev.pos())
         else:
             pos = self.transformPos(ev.posF())
-        if ev.button() == QtCore.Qt.LeftButton:
+
+        modifiers = QtWidgets.QApplication.keyboardModifiers()
+
+        if ev.button() == QtCore.Qt.LeftButton and modifiers == QtCore.Qt.NoModifier:
             if self.drawing():
                 if self.current:
                     self.current.addPoint(self.line[1])
@@ -232,6 +236,10 @@ class Canvas(QtWidgets.QWidget):
                 self.selectShapePoint(pos)
                 self.prevPoint = pos
                 self.repaint()
+        elif ev.button() == QtCore.Qt.LeftButton and modifiers == QtCore.Qt.ControlModifier:
+            self.selectShapebyPoint(pos)
+            self.update()
+
         elif ev.button() == QtCore.Qt.RightButton and self.editing():
             self.selectShapePoint(pos)
             self.prevPoint = pos
@@ -260,7 +268,11 @@ class Canvas(QtWidgets.QWidget):
         if copy:
             self.shapes.append(shape)
             self.selectedShape.selected = False
+            if self.selectedShape in self.selectedShapes:
+                self.selectedShapes.remove(self.selectedShape)
             self.selectedShape = shape
+            if shape not in self.selectedShapes:
+                self.selectedShapes.append(shape)
             self.repaint()
         else:
             shape.label = self.selectedShape.label
@@ -295,13 +307,30 @@ class Canvas(QtWidgets.QWidget):
             self.shapes.append(shape)
             self.storeShapes()
             shape.selected = True
-            self.selectedShape = shape
-
+            if shape not in self.selectedShapes:
+                self.selectedShapes.append(shape)
+            if len(self.selectedShapes) > 0:
+                self.selectedShape = self.selectedShapes[0]
             return shape
+
     def selectShape(self, shape):
         self.deSelectShape()
         shape.selected = True
         self.selectedShape = shape
+        if shape not in self.selectedShapes:
+            self.selectedShapes.append(shape)
+        self.setHiding()
+        self.selectionChanged.emit(True)
+        self.update()
+
+    def selectShapes(self):
+        self.deSelectShape()
+        for shape in self.shapes:
+            if not shape.selected:
+                shape.selected = True
+        self.selectedShape = shape
+        if shape not in self.selectedShapes:
+            self.selectedShapes.append(shape)
         self.setHiding()
         self.selectionChanged.emit(True)
         self.update()
@@ -317,6 +346,27 @@ class Canvas(QtWidgets.QWidget):
             if self.isVisible(shape) and shape.containsPoint(point):
                 shape.selected = True
                 self.selectedShape = shape
+                if shape not in self.selectedShapes:
+                    self.selectedShapes.append(shape)
+                self.calculateOffsets(shape, point)
+                self.setHiding()
+                self.selectionChanged.emit(True)
+                return
+
+    def selectShapebyPoint(self, point):
+        """In order to support Multi-Selection.Select the shape created which contains this point."""
+        for shape in reversed(self.shapes):
+            if self.isVisible(shape) and shape.containsPoint(point):
+                if shape.selected:
+                    shape.selected = False
+                    if shape in self.selectedShapes:
+                        self.selectedShapes.remove(shape)
+                else:
+                    shape.selected = True
+                    if shape not in self.selectedShapes:
+                        self.selectedShapes.append(shape)
+                if len(self.selectedShapes) > 0:
+                    self.selectedShape = self.selectedShapes[0]
                 self.calculateOffsets(shape, point)
                 self.setHiding()
                 self.selectionChanged.emit(True)
@@ -360,6 +410,10 @@ class Canvas(QtWidgets.QWidget):
         return False
 
     def deSelectShape(self):
+        for s in self.selectedShapes:
+            if s.selected:
+                s.selected = False
+        self.selectedShapes.clear()
         if self.selectedShape:
             self.selectedShape.selected = False
             self.selectedShape = None
@@ -370,6 +424,8 @@ class Canvas(QtWidgets.QWidget):
     def deleteSelected(self):
         if self.selectedShape:
             shape = self.selectedShape
+            if shape in self.selectedShapes:
+                self.selectedShapes.remove(self.selectedShape)
             self.shapes.remove(self.selectedShape)
             self.storeShapes()
             self.selectedShape = None
@@ -384,6 +440,8 @@ class Canvas(QtWidgets.QWidget):
             self.storeShapes()
             shape.selected = True
             self.selectedShape = shape
+            if shape not in self.selectedShapes:
+                self.selectedShapes.append(shape)
             self.boundedShiftShape(shape)
             return shape
 
