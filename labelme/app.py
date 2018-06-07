@@ -1219,21 +1219,6 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             self.setDirty()
 
     def deleteSelectedShape(self):
-        if len(self.canvas.selectedShapes) > 1:
-            return self.deleteMultiSelectedShape()
-        yes, no = QtWidgets.QMessageBox.Yes, QtWidgets.QMessageBox.No
-        msg = 'You are about to permanently delete this polygon, ' \
-              'proceed anyway?'
-        if yes == QtWidgets.QMessageBox.warning(self, 'Attention', msg,
-                                                yes | no):
-            self.remLabel(self.canvas.deleteSelected())
-            self.setDirty()
-            self.shapeSelectionChanged(False)  # disable delete/copy button
-            if self.noShapes():
-                for action in self.actions.onShapesPresent:
-                    action.setEnabled(False)
-
-    def deleteMultiSelectedShape(self):
         yes, no = QtWidgets.QMessageBox.Yes, QtWidgets.QMessageBox.No
         msg = 'You are about to permanently delete this polygon, ' \
               'proceed anyway?'
