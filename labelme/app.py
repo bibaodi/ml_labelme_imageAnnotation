@@ -690,10 +690,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                     item.setSelected(True)
             except Exception as e:
                 print("shapesSelectionChanged:", e)
-
+        if len(self.canvas.selectedShapes) > 0:
+            self.actions.delete.setEnabled(True)
+        else:
+            self.actions.delete.setEnabled(False)
         if len(self.canvas.selectedShapes) > 1:
             selected = False
-        self.actions.delete.setEnabled(selected)
         self.actions.copy.setEnabled(selected)
         self.actions.edit.setEnabled(selected)
         self.actions.shapeLineColor.setEnabled(selected)
@@ -1222,7 +1224,11 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
               'proceed anyway?'
         if yes == QtWidgets.QMessageBox.warning(self, 'Attention', msg,
                                                 yes | no):
-            self.remLabel(self.canvas.deleteSelected())
+            count = len(self.canvas.selectedShapes)
+            for i in range(count):
+                logger.info("item in i={0} is going to be deleted".format(i))
+                self.canvas.selectedShape = self.canvas.selectedShapes[0]
+                self.remLabel(self.canvas.deleteSelected())
             self.setDirty()
             self.shapeSelectionChanged(False)  # disable delete/copy button
             if self.noShapes():
