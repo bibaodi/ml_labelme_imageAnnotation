@@ -157,11 +157,18 @@ export PATH=$PYENV_ROOT/shims:$PYENV_ROOT/bin:$PATH
 CONFIGURE_OPTS=--enable-shared pyenv install -ks $PYTHON_VERSION
 pyenv global $PYTHON_VERSION
 
-# Build the standalone executable
+# Build the standalone executable in Windows
 pip install .
 pip uninstall -y matplotlib
 pip install pyinstaller
 pyinstaller labelme.spec
+dist/labelme --version
+
+# Build the standalone executable in macOS
+pip install .
+pip uninstall -y matplotlib
+pip install pyinstaller
+pyinstaller labelme.osx.spec
 dist/labelme --version
 ```
 
