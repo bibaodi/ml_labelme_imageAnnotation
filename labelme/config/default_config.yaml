@@ -38,6 +38,7 @@ shortcuts:
   show_all_polygons: S
   hide_all_polygons: W
   show_wide_line: L
+  hide_vertex: P
   copy_shape: Ctrl+C
   paste_shape: Ctrl+V
   select_all_shapes: Ctrl+A
