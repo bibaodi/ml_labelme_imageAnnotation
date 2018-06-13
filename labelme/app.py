@@ -300,6 +300,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             icon='rainbow', tip=u'线条颜色变成多种颜色',
             checkable=True, enabled=False)
 
+        hideVertexes = action(
+            u'取消顶点显示',
+            self.hidePolygonVertexes, shortcuts['hide_vertex'],
+            icon='hide_vertex', tip=u'多边形顶点取消着重显示',
+            checkable=True, enabled=False)
+
         selectAllPolygons = action(
             u'全选', self.selectAllPolygons_, shortcuts['select_all_shapes'],
             icon='select_all', checkable=True, enabled=True
@@ -399,7 +405,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 undo, undoLastPoint,
             ),
             onLoadActive=(close, createMode, editMode),
-            onShapesPresent=(saveAs, hideAll, showAll, showLabelTextOnPolygons, changePolygonLine2Wide, multiColorShape),
+
+            onShapesPresent=(saveAs, hideAll, showAll,
+                             showLabelTextOnPolygons,
+                             changePolygonLine2Wide,
+                             hideVertexes,
+                             multiColorShape),
         )
 
         self.menus = struct(
@@ -417,7 +428,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         addActions(self.menus.view, (
             labels, None,
             hideAll, showAll, None,
-            showLabelTextOnPolygons, changePolygonLine2Wide, multiColorShape, None,
+            showLabelTextOnPolygons, changePolygonLine2Wide,
+            hideVertexes, multiColorShape, None,
             zoomIn, zoomOut, zoomOrg, None,
             fitWindow, fitWidth))
 
@@ -886,6 +898,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
     def toggleWideLine(self):
         Shape.show_wide_line = not Shape.show_wide_line
+        self.repaint()
+
+    def hidePolygonVertexes(self):
+        Shape.show_vertexes = not Shape.show_vertexes
         self.repaint()
 
     def format_shape(self, shapes):

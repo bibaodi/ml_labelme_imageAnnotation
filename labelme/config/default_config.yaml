@@ -1,8 +1,8 @@
 auto_save: false
-store_data: true
+store_data: false
 
 labels: null
-sort_labels: true
+sort_labels: false
 validate_label: null
 show_label_text_field: true
 labeltext_on_polygon: true
@@ -39,6 +39,7 @@ shortcuts:
   hide_all_polygons: W
   show_wide_line: L
   multi_color_shape: M
+  hide_vertex: P
   copy_shape: Ctrl+C
   paste_shape: Ctrl+V
   select_all_shapes: Ctrl+A

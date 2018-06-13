@@ -18,7 +18,6 @@ DEFAULT_HVERTEX_FILL_COLOR = QtGui.QColor(255, 0, 0)
 class Shape(object):
 
     P_SQUARE, P_ROUND = 0, 1
-
     MOVE_VERTEX, NEAR_VERTEX = 0, 1
 
     # The following class variables influence the drawing of all shape objects.
@@ -38,6 +37,7 @@ class Shape(object):
     label_color_map = lib.label_color_map()
     label_name_to_value = {'_background_': 0}
     label_name_to_color = {'_background_': QtGui.QColor(0, 0, 0)}
+    show_vertexes = True
 
     def __init__(self, label=None, line_color=None):
         self.label = label
@@ -108,7 +108,8 @@ class Shape(object):
 
             for i, p in enumerate(self.points):
                 line_path.lineTo(p)
-                self.drawVertex(vrtx_path, i)
+                if Shape.show_vertexes:
+                    self.drawVertex(vrtx_path, i)
             if self.isClosed():
                 line_path.lineTo(self.points[0])
 
