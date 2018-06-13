@@ -28,7 +28,7 @@ from labelme.lib import fmtShortcut
 from labelme.lib import newAction
 from labelme.lib import newIcon
 from labelme.lib import struct
-from labelme.lib import MultiColorShape
+from labelme.lib import MultiColor
 from labelme import logger
 from labelme.shape import DEFAULT_FILL_COLOR
 from labelme.shape import DEFAULT_LINE_COLOR
@@ -127,7 +127,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         if config is None:
             config = get_config()
         self._config = config
-        self.multicolor = MultiColorShape()
+        self.multicolor = MultiColor()
 
         Shape.label_text_on_polygon = self._config['labeltext_on_polygon']
         super(MainWindow, self).__init__()

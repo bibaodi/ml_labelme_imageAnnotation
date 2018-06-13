@@ -73,7 +73,7 @@ def fmtShortcut(text):
     return '<b>%s</b>+<b>%s</b>' % (mod, key)
 
 
-class MultiColorShape:
+class MultiColor:
     def __init__(self):
         self.cmap = self.create_color_map()
         self.label_name2color = {'default': QtGui.QColor(0, 0, 0)}
