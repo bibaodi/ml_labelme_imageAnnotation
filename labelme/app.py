@@ -293,6 +293,13 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             self.toggleWideLine, shortcuts['show_wide_line'],
             icon='ruler', tip=u'将线条宽度改为精度允许范围',
             checkable=True, enabled=False)
+
+        multiColorShape = action(
+            u'彩色图形',
+            self.toggleMultiColor, shortcuts['multi_color_shape'],
+            icon='rainbow', tip=u'线条颜色变成多种颜色',
+            checkable=True, enabled=False)
+
         selectAllPolygons = action(
             u'全选', self.selectAllPolygons_, shortcuts['select_all_shapes'],
             icon='select_all', checkable=True, enabled=True
@@ -392,7 +399,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 undo, undoLastPoint,
             ),
             onLoadActive=(close, createMode, editMode),
-            onShapesPresent=(saveAs, hideAll, showAll, showLabelTextOnPolygons, changePolygonLine2Wide),
+            onShapesPresent=(saveAs, hideAll, showAll, showLabelTextOnPolygons, changePolygonLine2Wide, multiColorShape),
         )
 
         self.menus = struct(
@@ -410,7 +417,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         addActions(self.menus.view, (
             labels, None,
             hideAll, showAll, None,
-            showLabelTextOnPolygons, changePolygonLine2Wide, None,
+            showLabelTextOnPolygons, changePolygonLine2Wide, multiColorShape, None,
             zoomIn, zoomOut, zoomOrg, None,
             fitWindow, fitWidth))
 
@@ -871,6 +878,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
     def toggleTextOnPolygons(self):
         Shape.label_text_on_polygon = not Shape.label_text_on_polygon
+        self.repaint()
+
+    def toggleMultiColor(self):
+        Shape.shape_multi_color = not Shape.shape_multi_color
         self.repaint()
 
     def toggleWideLine(self):
