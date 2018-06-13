@@ -28,6 +28,7 @@ from labelme.lib import fmtShortcut
 from labelme.lib import newAction
 from labelme.lib import newIcon
 from labelme.lib import struct
+from labelme.lib import MultiColorShape
 from labelme import logger
 from labelme.shape import DEFAULT_FILL_COLOR
 from labelme.shape import DEFAULT_LINE_COLOR
@@ -126,6 +127,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         if config is None:
             config = get_config()
         self._config = config
+        self.multicolor = MultiColorShape()
 
         Shape.label_text_on_polygon = self._config['labeltext_on_polygon']
         super(MainWindow, self).__init__()
@@ -172,6 +174,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             "Press 'Esc' to deselect.")
         if self._config['labels']:
             self.uniqLabelList.addItems(self._config['labels'])
+            self.multicolor.add_labels(self._config['labels'])
             if self._config['sort_labels']:
                 self.uniqLabelList.sortItems()
         self.labelsdock = QtWidgets.QDockWidget(u'Label List', self)
@@ -664,6 +667,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.setDirty()
         if not self.uniqLabelList.findItems(text, Qt.MatchExactly):
             self.uniqLabelList.addItem(text)
+            self.multicolor.add_labels(text)
             if self._config['sort_labels']:
                 self.uniqLabelList.sortItems()
 
@@ -730,6 +734,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
         if not self.uniqLabelList.findItems(shape.label, Qt.MatchExactly):
             self.uniqLabelList.addItem(shape.label)
+            self.multicolor.add_labels(shape.label)
             if self._config['sort_labels']:
                 self.uniqLabelList.sortItems()
         self.labelDialog.addLabelHistory(item.text())
@@ -750,7 +755,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
     def loadLabels(self, shapes):
         s = []
         for label, points, line_color, fill_color in shapes:
-            shape = Shape(label=label)
+            shape = Shape(label=label, multi_color=self.multicolor)
             for x, y in points:
                 shape.addPoint(QtCore.QPointF(x, y))
             shape.close()
@@ -932,7 +937,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         try:
             dl = json.loads(text)
             for d in dl:
-                s = Shape(label=d['label'])
+                s = Shape(label=d['label'], multi_color=self.multicolor)
                 for x, y in d['points']:
                     s.addPoint(QtCore.QPointF(x, y))
                 s.close()
