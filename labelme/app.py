@@ -28,6 +28,7 @@ from labelme.lib import fmtShortcut
 from labelme.lib import newAction
 from labelme.lib import newIcon
 from labelme.lib import struct
+from labelme.lib import MultiColor
 from labelme import logger
 from labelme.shape import DEFAULT_FILL_COLOR
 from labelme.shape import DEFAULT_LINE_COLOR
@@ -126,6 +127,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         if config is None:
             config = get_config()
         self._config = config
+        self.multicolor = MultiColor()
 
         Shape.label_text_on_polygon = self._config['labeltext_on_polygon']
         super(MainWindow, self).__init__()
@@ -172,6 +174,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             "Press 'Esc' to deselect.")
         if self._config['labels']:
             self.uniqLabelList.addItems(self._config['labels'])
+            self.multicolor.add_labels(self._config['labels'])
             if self._config['sort_labels']:
                 self.uniqLabelList.sortItems()
         self.labelsdock = QtWidgets.QDockWidget(u'Label List', self)
@@ -294,6 +297,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             icon='ruler', tip=u'将线条宽度改为精度允许范围',
             checkable=True, enabled=False)
 
+        multiColorShape = action(
+            u'彩色图形',
+            self.toggleMultiColor, shortcuts['multi_color_shape'],
+            icon='rainbow', tip=u'线条颜色变成多种颜色',
+            checkable=True, enabled=False)
+
         hideVertexes = action(
             u'取消顶点显示',
             self.hidePolygonVertexes, shortcuts['hide_vertex'],
@@ -399,9 +408,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 undo, undoLastPoint,
             ),
             onLoadActive=(close, createMode, editMode),
+
             onShapesPresent=(saveAs, hideAll, showAll,
                              showLabelTextOnPolygons,
-                             changePolygonLine2Wide, hideVertexes),
+                             changePolygonLine2Wide,
+                             hideVertexes,
+                             multiColorShape),
         )
 
         self.menus = struct(
@@ -419,8 +431,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         addActions(self.menus.view, (
             labels, None,
             hideAll, showAll, None,
-            showLabelTextOnPolygons,
-            changePolygonLine2Wide, hideVertexes, None,
+            showLabelTextOnPolygons, changePolygonLine2Wide,
+            hideVertexes, multiColorShape, None,
             zoomIn, zoomOut, zoomOrg, None,
             fitWindow, fitWidth))
 
@@ -655,6 +667,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.setDirty()
         if not self.uniqLabelList.findItems(text, Qt.MatchExactly):
             self.uniqLabelList.addItem(text)
+            self.multicolor.add_labels(text)
             if self._config['sort_labels']:
                 self.uniqLabelList.sortItems()
 
@@ -721,6 +734,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
         if not self.uniqLabelList.findItems(shape.label, Qt.MatchExactly):
             self.uniqLabelList.addItem(shape.label)
+            self.multicolor.add_labels(shape.label)
             if self._config['sort_labels']:
                 self.uniqLabelList.sortItems()
         self.labelDialog.addLabelHistory(item.text())
@@ -741,7 +755,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
     def loadLabels(self, shapes):
         s = []
         for label, points, line_color, fill_color in shapes:
-            shape = Shape(label=label)
+            shape = Shape(label=label, multi_color=self.multicolor)
             for x, y in points:
                 shape.addPoint(QtCore.QPointF(x, y))
             shape.close()
@@ -883,6 +897,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         Shape.label_text_on_polygon = not Shape.label_text_on_polygon
         self.repaint()
 
+    def toggleMultiColor(self):
+        Shape.shape_multi_color = not Shape.shape_multi_color
+        self.repaint()
+
     def toggleWideLine(self):
         Shape.show_wide_line = not Shape.show_wide_line
         self.repaint()
@@ -919,7 +937,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         try:
             dl = json.loads(text)
             for d in dl:
-                s = Shape(label=d['label'])
+                s = Shape(label=d['label'], multi_color=self.multicolor)
                 for x, y in d['points']:
                     s.addPoint(QtCore.QPointF(x, y))
                 s.close()

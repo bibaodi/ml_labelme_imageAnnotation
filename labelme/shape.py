@@ -31,15 +31,17 @@ class Shape(object):
     point_size = 8
     scale = 1.0
     label_text_on_polygon = True
+    shape_multi_color = False
     show_all_polygon = True
     show_wide_line = False
     show_vertexes = True
 
-    def __init__(self, label=None, line_color=None):
+    def __init__(self, label=None, line_color=None, multi_color=None):
         self.label = label
         self.points = []
         self.fill = False
         self.selected = False
+        self.multicolor = None
 
         self._highlightIndex = None
         self._highlightMode = self.NEAR_VERTEX
@@ -49,12 +51,14 @@ class Shape(object):
         }
 
         self._closed = False
-
+        self.vertex_fill_color = Shape.vertex_fill_color
         if line_color is not None:
             # Override the class line_color attribute
             # with an object attribute. Currently this
             # is used for drawing the pending line a different color.
             self.line_color = line_color
+        if multi_color:
+            self.multicolor = multi_color
 
     def close(self):
         if len(self.points) <= 2:
@@ -82,6 +86,8 @@ class Shape(object):
         if self.points:
             color = self.select_line_color \
                 if self.selected else self.line_color
+            if Shape.shape_multi_color and self.label and self.multicolor:
+                color = self.multicolor.get_color(self.label)
             pen = QtGui.QPen(color)
             # Try using integer sizes for smoother drawing(?)
             pen.setWidth(max(1, int(round(2.0 / self.scale))))
@@ -106,7 +112,6 @@ class Shape(object):
 
             painter.drawPath(vrtx_path)
             painter.fillPath(vrtx_path, self.vertex_fill_color)
-			
             if Shape.show_wide_line:
                 newcolor = QtGui.QColor(color.red(), color.green(), color.blue(), 64)
                 pen.setColor(newcolor)
@@ -180,8 +185,8 @@ class Shape(object):
             d *= size
         if self._highlightIndex is not None:
             self.vertex_fill_color = self.hvertex_fill_color
-        else:
-            self.vertex_fill_color = Shape.vertex_fill_color
+        if Shape.shape_multi_color and self.label and self.multicolor:
+            self.vertex_fill_color = self.multicolor.get_color(self.label)
         if shape == self.P_SQUARE:
             path.addRect(point.x() - d / 2, point.y() - d / 2, d, d)
         elif shape == self.P_ROUND:
