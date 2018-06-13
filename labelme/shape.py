@@ -35,7 +35,6 @@ class Shape(object):
     show_all_polygon = True
     show_wide_line = False
     label_color_map = lib.label_color_map()
-    label_name_to_value = {'_background_': 0}
     label_name_to_color = {'_background_': QtGui.QColor(0, 0, 0)}
     show_vertexes = True
 
