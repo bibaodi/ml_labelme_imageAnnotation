@@ -12,7 +12,9 @@ from qtpy import QtCore
 from qtpy.QtCore import Qt
 from qtpy import QtGui
 from qtpy import QtWidgets
+##
 
+##
 QT5 = QT_VERSION[0] == '5'
 
 from labelme import __appname__
@@ -69,10 +71,29 @@ class WindowMixin(object):
 
 
 class EscapableQListWidget(QtWidgets.QListWidget):
+    def __init__(self, multicolor=None):
+        super(EscapableQListWidget, self).__init__()
+        self.multi_color = multicolor
+        self.isColored = False
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key_Escape:
             self.clearSelection()
+
+    def update_color(self):
+        if not self.isColored:
+            for i in range(self.count()):
+                icon = QtGui.QIcon()
+                self.item(i).setIcon(icon)
+        else:
+            for i in range(self.count()):
+                pixmap = QtGui.QPixmap(10, 10)
+                pixmap.fill(self.multi_color.get_color(self.item(i).text()))
+                icon = QtGui.QIcon(pixmap)
+                self.item(i).setIcon(icon)
+
+    def toggle_colored(self, iscolored=False):
+        self.isColored = iscolored
 
 
 class LabelQListWidget(QtWidgets.QListWidget):
@@ -168,13 +189,14 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.labelListContainer = QtWidgets.QWidget()
         self.labelListContainer.setLayout(listLayout)
 
-        self.uniqLabelList = EscapableQListWidget()
+        self.uniqLabelList = EscapableQListWidget(self.multicolor)
         self.uniqLabelList.setToolTip(
             "Select label to start annotating for it. "
             "Press 'Esc' to deselect.")
         if self._config['labels']:
             self.uniqLabelList.addItems(self._config['labels'])
             self.multicolor.add_labels(self._config['labels'])
+            self.uniqLabelList.update_color()
             if self._config['sort_labels']:
                 self.uniqLabelList.sortItems()
         self.labelsdock = QtWidgets.QDockWidget(u'Label List', self)
@@ -667,7 +689,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.setDirty()
         if not self.uniqLabelList.findItems(text, Qt.MatchExactly):
             self.uniqLabelList.addItem(text)
-            self.multicolor.add_labels(text)
+            self.multicolor.add_label(text)
             if self._config['sort_labels']:
                 self.uniqLabelList.sortItems()
 
@@ -734,7 +756,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
         if not self.uniqLabelList.findItems(shape.label, Qt.MatchExactly):
             self.uniqLabelList.addItem(shape.label)
-            self.multicolor.add_labels(shape.label)
+            self.multicolor.add_label(shape.label)
+            self.uniqLabelList.update_color()
             if self._config['sort_labels']:
                 self.uniqLabelList.sortItems()
         self.labelDialog.addLabelHistory(item.text())
@@ -899,6 +922,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
     def toggleMultiColor(self):
         Shape.shape_multi_color = not Shape.shape_multi_color
+        self.uniqLabelList.toggle_colored(Shape.shape_multi_color)
+        self.uniqLabelList.update_color()
         self.repaint()
 
     def toggleWideLine(self):

@@ -187,6 +187,8 @@ class Shape(object):
             self.vertex_fill_color = self.hvertex_fill_color
         if Shape.shape_multi_color and self.label and self.multicolor:
             self.vertex_fill_color = self.multicolor.get_color(self.label)
+        else:
+            self.vertex_fill_color = Shape.vertex_fill_color
         if shape == self.P_SQUARE:
             path.addRect(point.x() - d / 2, point.y() - d / 2, d, d)
         elif shape == self.P_ROUND:
