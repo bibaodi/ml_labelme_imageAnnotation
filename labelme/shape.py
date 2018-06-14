@@ -201,7 +201,7 @@ class Shape(object):
         min_i = None
         for i, p in enumerate(self.points):
             dist = distance(p - point)
-            if dist <= epsilon and dist < min_distance:
+            if dist <= (epsilon/self.scale) and dist < min_distance:
                 min_distance = dist
                 min_i = i
         return min_i
