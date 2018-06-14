@@ -12,9 +12,7 @@ from qtpy import QtCore
 from qtpy.QtCore import Qt
 from qtpy import QtGui
 from qtpy import QtWidgets
-##
 
-##
 QT5 = QT_VERSION[0] == '5'
 
 from labelme import __appname__
