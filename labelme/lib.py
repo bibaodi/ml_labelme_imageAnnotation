@@ -105,7 +105,7 @@ class MultiColor:
             self.label_name2color[label] = QtGui.QColor(*rgb)
 
     def add_labels(self, labels=[]):
-        if labels:
+        if labels and type(labels) == list:
             for label in labels:
                 self.add_label(label)
 

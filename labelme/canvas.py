@@ -475,10 +475,8 @@ class Canvas(QtWidgets.QWidget):
                     self.isVisible(shape):
                 shape.fill = shape.selected or shape == self.hShape
                 shape.paint(p)
-				##bibaodi--begin for display labelText on the polygon
                 if shape.label:
                     shape.paintText(p)
-				##bibaodi--end
         if self.current:
             self.current.paint(p)
             self.line.paint(p)
