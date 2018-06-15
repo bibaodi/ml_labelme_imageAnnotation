@@ -6,6 +6,7 @@ import sys
 import warnings
 import webbrowser
 import json
+import codecs
 
 from qtpy import QT_VERSION
 from qtpy import QtCore
@@ -1412,7 +1413,7 @@ def main():
             sys.exit(1)
     else:
         if os.path.isfile(args.labels):
-            args.labels = [l.strip() for l in open(args.labels, 'r', encoding='utf-8')
+            args.labels = [l.strip() for l in open(args.labels, 'r', encoding='utf-8-sig')
                            if l.strip()]
         else:
             args.labels = [l for l in args.labels.split(',') if l]
