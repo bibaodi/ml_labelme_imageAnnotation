@@ -833,29 +833,18 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             self.canvas.selectShape(shape)
 
     def labelsSelectionChanged(self, item):
-        modifiers = QtWidgets.QApplication.keyboardModifiers()
-        if modifiers == QtCore.Qt.NoModifier:
-            return self.labelSelectionChanged()
-        elif modifiers == QtCore.Qt.ControlModifier:
-            self._noSelectionSlot = True
-            shape = self.labelList.get_shape_from_item(item)
-            if item.isSelected():
-                if shape.selected:
-                    pass
-                elif not shape.selected:
-                    shape.selected = True
-                    if shape not in self.canvas.selectedShapes:
-                        self.canvas.selectedShapes.append(shape)
-            elif not item.isSelected():
-                if shape.selected:
-                    shape.selected = False
-                    if shape in self.canvas.selectedShapes:
-                        self.canvas.selectedShapes.remove(shape)
-                elif not shape.selected:
-                    pass
-            self.canvas.selectionChanged.emit(True)
-            self.canvas.repaint()
-            return
+        self.canvas.clearSelectedShapes()
+        items = self.labelList.selectedItems()
+        for i in items:
+            shape = self.labelList.get_shape_from_item(i)
+            shape.selected = True
+            if shape not in self.canvas.selectedShapes:
+                self.canvas.selectedShapes.append(shape)
+            self.canvas.selectedShape = shape
+
+        self.canvas.selectionChanged.emit(True)
+        self.canvas.repaint()
+        return
 
     def labelItemChanged(self, item):
         shape = self.labelList.get_shape_from_item(item)
