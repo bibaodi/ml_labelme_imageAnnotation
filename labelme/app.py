@@ -170,7 +170,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.lastOpenDir = None
 
         self.labelList.itemActivated.connect(self.labelSelectionChanged)
-        self.labelList.itemClicked.connect(self.labelSelectionChanged)
+        self.labelList.itemClicked.connect(self.labelsSelectionChanged)
         self.labelList.itemDoubleClicked.connect(self.editLabel)
         self.labelList.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
         # Connect to itemChanged to detect checkbox changes.
@@ -725,13 +725,15 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.actions.shapeFillColor.setEnabled(selected)
 
     def shapesSelectionChanged(self, selected=False):
-        self.labelList.clearSelection()
-        for shape in self.canvas.selectedShapes:
-            if shape and shape.selected:
-                item = self.labelList.get_item_from_shape(shape)
+        for shape in self.canvas.shapes:
+            item = self.labelList.get_item_from_shape(shape)
             try:
-                if not item.isSelected():
-                    item.setSelected(True)
+                if shape and shape.selected:
+                    if not item.isSelected():
+                        item.setSelected(True)
+                else:
+                    if item.isSelected():
+                        item.setSelected(False)
             except Exception as e:
                 print("shapesSelectionChanged:", e)
         if len(self.canvas.selectedShapes) > 0:
@@ -829,6 +831,31 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             self._noSelectionSlot = True
             shape = self.labelList.get_shape_from_item(item)
             self.canvas.selectShape(shape)
+
+    def labelsSelectionChanged(self, item):
+        modifiers = QtWidgets.QApplication.keyboardModifiers()
+        if modifiers == QtCore.Qt.NoModifier:
+            return self.labelSelectionChanged()
+        elif modifiers == QtCore.Qt.ControlModifier:
+            self._noSelectionSlot = True
+            shape = self.labelList.get_shape_from_item(item)
+            if item.isSelected():
+                if shape.selected:
+                    pass
+                elif not shape.selected:
+                    shape.selected = True
+                    if shape not in self.canvas.selectedShapes:
+                        self.canvas.selectedShapes.append(shape)
+            elif not item.isSelected():
+                if shape.selected:
+                    shape.selected = False
+                    if shape in self.canvas.selectedShapes:
+                        self.canvas.selectedShapes.remove(shape)
+                elif not shape.selected:
+                    pass
+            self.canvas.selectionChanged.emit(True)
+            self.canvas.repaint()
+            return
 
     def labelItemChanged(self, item):
         shape = self.labelList.get_shape_from_item(item)
