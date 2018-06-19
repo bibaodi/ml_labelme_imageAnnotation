@@ -170,7 +170,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.lastOpenDir = None
 
         self.labelList.itemActivated.connect(self.labelSelectionChanged)
-        self.labelList.itemClicked.connect(self.labelSelectionChanged)
+        self.labelList.itemClicked.connect(self.listItemClick)
         self.labelList.itemDoubleClicked.connect(self.editLabel)
         self.labelList.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
         # Connect to itemChanged to detect checkbox changes.
@@ -725,13 +725,15 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.actions.shapeFillColor.setEnabled(selected)
 
     def shapesSelectionChanged(self, selected=False):
-        self.labelList.clearSelection()
-        for shape in self.canvas.selectedShapes:
-            if shape and shape.selected:
-                item = self.labelList.get_item_from_shape(shape)
+        for shape in self.canvas.shapes:
+            item = self.labelList.get_item_from_shape(shape)
             try:
-                if not item.isSelected():
-                    item.setSelected(True)
+                if shape and shape.selected:
+                    if not item.isSelected():
+                        item.setSelected(True)
+                else:
+                    if item.isSelected():
+                        item.setSelected(False)
             except Exception as e:
                 print("shapesSelectionChanged:", e)
         if len(self.canvas.selectedShapes) > 0:
@@ -829,6 +831,20 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             self._noSelectionSlot = True
             shape = self.labelList.get_shape_from_item(item)
             self.canvas.selectShape(shape)
+
+    def listItemClick(self, item):
+        self.canvas.clearSelectedShapes()
+        items = self.labelList.selectedItems()
+        for i in items:
+            shape = self.labelList.get_shape_from_item(i)
+            shape.selected = True
+            if shape not in self.canvas.selectedShapes:
+                self.canvas.selectedShapes.append(shape)
+            self.canvas.selectedShape = shape
+
+        self.canvas.selectionChanged.emit(True)
+        self.canvas.repaint()
+        return
 
     def labelItemChanged(self, item):
         shape = self.labelList.get_shape_from_item(item)

@@ -409,6 +409,15 @@ class Canvas(QtWidgets.QWidget):
             return True
         return False
 
+    def clearSelectedShapes(self):
+        for s in self.selectedShapes:
+            if s.selected:
+                s.selected = False
+        self.selectedShapes.clear()
+        if self.selectedShape:
+            self.selectedShape.selected = False
+            self.selectedShape = None
+
     def deSelectShape(self):
         for s in self.selectedShapes:
             if s.selected:
