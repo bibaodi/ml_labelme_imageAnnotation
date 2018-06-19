@@ -170,7 +170,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.lastOpenDir = None
 
         self.labelList.itemActivated.connect(self.labelSelectionChanged)
-        self.labelList.itemClicked.connect(self.labelsSelectionChanged)
+        self.labelList.itemClicked.connect(self.listItemClick)
         self.labelList.itemDoubleClicked.connect(self.editLabel)
         self.labelList.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
         # Connect to itemChanged to detect checkbox changes.
@@ -832,7 +832,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             shape = self.labelList.get_shape_from_item(item)
             self.canvas.selectShape(shape)
 
-    def labelsSelectionChanged(self, item):
+    def listItemClick(self, item):
         self.canvas.clearSelectedShapes()
         items = self.labelList.selectedItems()
         for i in items:
