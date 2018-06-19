@@ -35,6 +35,7 @@ exe = EXE(
     runtime_tmpdir='temp',
     console=False,
     icon='labelme/icons/icon.ico',
+    version='version_windows.rc'
 )
 app = BUNDLE(
     exe,
