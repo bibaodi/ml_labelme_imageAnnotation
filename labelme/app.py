@@ -198,11 +198,11 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             self.uniqLabelList.update_color()
             if self._config['sort_labels']:
                 self.uniqLabelList.sortItems()
-        self.labelsdock = QtWidgets.QDockWidget(u'Label List', self)
+        self.labelsdock = QtWidgets.QDockWidget(u'标签列表', self)
         self.labelsdock.setObjectName(u'Label List')
         self.labelsdock.setWidget(self.uniqLabelList)
 
-        self.dock = QtWidgets.QDockWidget('Polygon Labels', self)
+        self.dock = QtWidgets.QDockWidget(u'多边形标签', self)
         self.dock.setObjectName('Labels')
         self.dock.setWidget(self.labelListContainer)
 
@@ -214,7 +214,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         filelistLayout.addWidget(self.fileListWidget)
         fileListContainer = QtWidgets.QWidget()
         fileListContainer.setLayout(filelistLayout)
-        self.filedock = QtWidgets.QDockWidget(u'File List', self)
+        self.filedock = QtWidgets.QDockWidget(u'文件列表', self)
         self.filedock.setObjectName(u'Files')
         self.filedock.setWidget(fileListContainer)
 
@@ -253,50 +253,50 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         # Actions
         action = functools.partial(newAction, self)
         shortcuts = self._config['shortcuts']
-        quit = action('&Quit', self.close, shortcuts['quit'], 'quit',
+        quit = action(u'退出', self.close, shortcuts['quit'], 'quit',
                       'Quit application')
-        open_ = action('&Open', self.openFile, shortcuts['open'], 'open',
+        open_ = action(u'打开文件', self.openFile, shortcuts['open'], 'open',
                        'Open image or label file')
-        opendir = action('&Open Dir', self.openDirDialog,
+        opendir = action(u'打开目录', self.openDirDialog,
                          shortcuts['open_dir'], 'open', u'Open Dir')
-        openNextImg = action('&Next Image', self.openNextImg,
+        openNextImg = action(u'下一张图', self.openNextImg,
                              shortcuts['open_next'], 'next', u'Open Next')
 
-        openPrevImg = action('&Prev Image', self.openPrevImg,
+        openPrevImg = action(u'上一张图', self.openPrevImg,
                              shortcuts['open_prev'], 'prev', u'Open Prev')
-        save = action('&Save', self.saveFile, shortcuts['save'], 'save',
+        save = action(u'保存', self.saveFile, shortcuts['save'], 'save',
                       'Save labels to file', enabled=False)
-        saveAs = action('&Save As', self.saveFileAs, shortcuts['save_as'],
+        saveAs = action(u'另存为', self.saveFileAs, shortcuts['save_as'],
                         'save-as', 'Save labels to a different file',
                         enabled=False)
-        close = action('&Close', self.closeFile, shortcuts['close'], 'close',
+        close = action(u'关闭', self.closeFile, shortcuts['close'], 'close',
                        'Close current file')
-        color1 = action('Polygon &Line Color', self.chooseColor1,
+        color1 = action(u'多边形线条颜色', self.chooseColor1,
                         shortcuts['edit_line_color'], 'color_line',
                         'Choose polygon line color')
-        color2 = action('Polygon &Fill Color', self.chooseColor2,
+        color2 = action(u'多边形填充颜色', self.chooseColor2,
                         shortcuts['edit_fill_color'], 'color',
                         'Choose polygon fill color')
 
-        createMode = action('Create\nPolygo&ns', self.setCreateMode,
+        createMode = action(u'标记多边形', self.setCreateMode,
                             shortcuts['create_polygon'], 'objects',
                             'Start drawing polygons', enabled=True)
-        editMode = action('&Edit\nPolygons', self.setEditMode,
+        editMode = action(u'修改多边形', self.setEditMode,
                           shortcuts['edit_polygon'], 'edit',
                           'Move and edit polygons', enabled=True)
 
-        delete = action('Delete\nPolygon', self.deleteSelectedShape,
+        delete = action(u'删除多边形', self.deleteSelectedShape,
                         shortcuts['delete_polygon'], 'cancel',
                         'Delete', enabled=False)
-        copy = action('&Duplicate\nPolygon', self.copySelectedShape,
+        copy = action(u'复制多边形', self.copySelectedShape,
                       shortcuts['duplicate_polygon'], 'copy',
                       'Create a duplicate of the selected polygon',
                       enabled=False)
-        undoLastPoint = action('Undo last point', self.canvas.undoLastPoint,
+        undoLastPoint = action(u'撤销上一个顶点', self.canvas.undoLastPoint,
                                shortcuts['undo_last_point'], 'undo',
                                'Undo last drawn point', enabled=False)
 
-        undo = action('Undo', self.undoShapeEdit, shortcuts['undo'], 'undo',
+        undo = action(u'撤销', self.undoShapeEdit, shortcuts['undo'], 'undo',
                       'Undo last add and edit of shape', enabled=False)
 
         hideAll = action(u'隐藏所有标注',
@@ -342,7 +342,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                                           self.shapesPaste, shortcuts['paste_shape'],
                                           icon='paste2', enabled=True)
 
-        help = action('&Tutorial', self.tutorial, icon='help',
+        help = action(u'使用说明', self.tutorial, icon='help',
                       tip='Show tutorial page')
 
         zoom = QtWidgets.QWidgetAction(self)
@@ -355,21 +355,21 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
              fmtShortcut("Ctrl+Wheel")))
         self.zoomWidget.setEnabled(False)
 
-        zoomIn = action('Zoom &In', functools.partial(self.addZoom, 10),
+        zoomIn = action(u'放大', functools.partial(self.addZoom, 10),
                         shortcuts['zoom_in'], 'zoom-in',
                         'Increase zoom level', enabled=False)
-        zoomOut = action('&Zoom Out', functools.partial(self.addZoom, -10),
+        zoomOut = action(u'缩小', functools.partial(self.addZoom, -10),
                          shortcuts['zoom_out'], 'zoom-out',
                          'Decrease zoom level', enabled=False)
-        zoomOrg = action('&Original size',
+        zoomOrg = action(u'原始尺寸',
                          functools.partial(self.setZoom, 100),
                          shortcuts['zoom_to_original'], 'zoom',
                          'Zoom to original size', enabled=False)
-        fitWindow = action('&Fit Window', self.setFitWindow,
+        fitWindow = action(u'匹配窗口', self.setFitWindow,
                            shortcuts['fit_window'], 'fit-window',
                            'Zoom follows window size', checkable=True,
                            enabled=False)
-        fitWidth = action('Fit &Width', self.setFitWidth,
+        fitWidth = action(u'匹配宽度', self.setFitWidth,
                           shortcuts['fit_width'], 'fit-width',
                           'Zoom follows window width',
                           checkable=True, enabled=False)
@@ -384,20 +384,20 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             self.MANUAL_ZOOM: lambda: 1,
         }
 
-        edit = action('&Edit Label', self.editLabel, shortcuts['edit_label'],
+        edit = action(u'编辑标签', self.editLabel, shortcuts['edit_label'],
                       'edit', 'Modify the label of the selected polygon',
                       enabled=False)
         self.editButton.setDefaultAction(edit)
 
         shapeLineColor = action(
-            'Shape &Line Color', self.chshapeLineColor, icon='color-line',
+            u'多边形线条颜色', self.chshapeLineColor, icon='color-line',
             tip='Change the line color for this specific shape', enabled=False)
         shapeFillColor = action(
-            'Shape &Fill Color', self.chshapeFillColor, icon='color',
+            u'多边形填充颜色', self.chshapeFillColor, icon='color',
             tip='Change the fill color for this specific shape', enabled=False)
 
         labels = self.dock.toggleViewAction()
-        labels.setText('Show/Hide Label Panel')
+        labels.setText(u'显示/隐藏标签面板')
 
         # Lavel list context menu.
         labelMenu = QtWidgets.QMenu()
@@ -438,11 +438,11 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         )
 
         self.menus = struct(
-            file=self.menu('&File'),
-            edit=self.menu('&Edit'),
-            view=self.menu('&View'),
-            help=self.menu('&Help'),
-            recentFiles=QtWidgets.QMenu('Open &Recent'),
+            file=self.menu(u'文件'),
+            edit=self.menu(u'编辑'),
+            view=self.menu(u'查看'),
+            help=self.menu(u'帮助'),
+            recentFiles=QtWidgets.QMenu(u'打开 最近'),
             labelList=labelMenu,
         )
 
