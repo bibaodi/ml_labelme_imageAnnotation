@@ -259,10 +259,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                        'Open image or label file')
         opendir = action(u'打开目录', self.openDirDialog,
                          shortcuts['open_dir'], 'open', u'Open Dir')
-        openNextImg = action(u'下一张图片', self.openNextImg,
+        openNextImg = action(u'下一张图', self.openNextImg,
                              shortcuts['open_next'], 'next', u'Open Next')
 
-        openPrevImg = action(u'上一张图片', self.openPrevImg,
+        openPrevImg = action(u'上一张图', self.openPrevImg,
                              shortcuts['open_prev'], 'prev', u'Open Prev')
         save = action(u'保存', self.saveFile, shortcuts['save'], 'save',
                       'Save labels to file', enabled=False)
@@ -278,10 +278,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                         shortcuts['edit_fill_color'], 'color',
                         'Choose polygon fill color')
 
-        createMode = action(u'创建多边形', self.setCreateMode,
+        createMode = action(u'标记多边形', self.setCreateMode,
                             shortcuts['create_polygon'], 'objects',
                             'Start drawing polygons', enabled=True)
-        editMode = action(u'编辑多边形', self.setEditMode,
+        editMode = action(u'修改多边形', self.setEditMode,
                           shortcuts['edit_polygon'], 'edit',
                           'Move and edit polygons', enabled=True)
 
