@@ -167,7 +167,7 @@ class Shape(object):
             painter.setPen(pen)
 
             font = QtGui.QFont('Decorative')
-            font.setPixelSize(14)
+            font.setPixelSize(round(14 / self.scale))
             painter.setFont(font)
 
             text = self.getAbbreviationInLabel()
