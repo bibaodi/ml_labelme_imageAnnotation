@@ -31,12 +31,12 @@ StringFileInfo(
     u'040904B0',
     [StringStruct(u'CompanyName', u'Unimage'),
     StringStruct(u'FileDescription', u'图像标注工具'),
-    StringStruct(u'FileVersion', u'3.13.7'),
+    StringStruct(u'FileVersion', u'3.13.8'),
     StringStruct(u'InternalName', u'图像标注'),
     StringStruct(u'LegalCopyright', u'Copyright (c) The Unimage Company'),
     StringStruct(u'OriginalFilename', u'labelme.exe'),
     StringStruct(u'ProductName', u'labelme'),
-    StringStruct(u'ProductVersion', u'3.13.7')])
+    StringStruct(u'ProductVersion', u'3.13.8')])
   ]), 
 VarFileInfo([VarStruct(u'Translation', [1033, 1200])])
   ]
