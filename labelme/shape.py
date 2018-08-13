@@ -31,7 +31,7 @@ class Shape(object):
     point_size = 8
     scale = 1.0
     label_text_on_polygon = True
-    shape_multi_color = False
+    shape_multi_color = True
     show_all_polygon = True
     show_wide_line = False
     show_vertexes = True
