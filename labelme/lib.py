@@ -9,6 +9,13 @@ import numpy as np
 here = osp.dirname(osp.abspath(__file__))
 
 
+def isKeywordInString(keyword, string):
+    for k in keyword:
+        if k in string:
+            return True
+    return False
+
+
 def newIcon(icon):
     icons_dir = osp.join(here, 'icons')
     return QtGui.QIcon(osp.join(':/', icons_dir, '%s.png' % icon))
