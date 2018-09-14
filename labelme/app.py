@@ -30,6 +30,7 @@ from labelme.lib import newAction
 from labelme.lib import newIcon
 from labelme.lib import struct
 from labelme.lib import MultiColor
+from labelme import lib
 from labelme import logger
 from labelme.shape import DEFAULT_FILL_COLOR
 from labelme.shape import DEFAULT_LINE_COLOR
@@ -261,10 +262,11 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         opendir = action(u'打开目录', self.openDirDialog,
                          shortcuts['open_dir'], 'open', u'Open Dir')
         openNextImg = action(u'下一张图', self.openNextImg,
-                             shortcuts['open_next'], 'next', u'Open Next')
+                             shortcuts['open_next'], 'next', u'Open Next', enabled=False)
 
         openPrevImg = action(u'上一张图', self.openPrevImg,
-                             shortcuts['open_prev'], 'prev', u'Open Prev')
+                             shortcuts['open_prev'], 'prev', u'Open Prev', enabled=False)
+
         save = action(u'保存', self.saveFile, shortcuts['save'], 'save',
                       'Save labels to file', enabled=False)
         saveAs = action(u'另存为', self.saveFileAs, shortcuts['save_as'],
@@ -306,6 +308,30 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         showAll = action(u'显示所有标注',
                          functools.partial(self.togglePolygons, True), shortcuts['show_all_polygons'],
                          icon='eye', tip='Show all polygons', enabled=False)
+
+        hideOneType = action(u'隐藏神经标注',
+                         functools.partial(self.hideOneTypePolygons, Shape.show_hide_labels[0]), 'R',
+                         icon='eye', tip='Hide BP polygons', enabled=False)
+
+        showOneType = action(u'显示神经标注',
+                         functools.partial(self.showOneTypePolygons, Shape.show_hide_labels[0]), 'F',
+                         icon='eye', tip='Hide BP polygons', enabled=False)
+
+        hideOneType1 = action(u'隐藏肌肉血管标注',
+                         functools.partial(self.hideOneTypePolygons, Shape.show_hide_labels[1]), 'Y',
+                         icon='eye', tip='Hide Mussel Vessel polygons', enabled=False)
+
+        showOneType1 = action(u'显示肌肉血管标注',
+                         functools.partial(self.showOneTypePolygons, Shape.show_hide_labels[1]), 'H',
+                         icon='eye', tip='Hide Mussel Vessel polygons', enabled=False)
+
+        hideOneType2 = action(u'隐藏肌间沟标注',
+                         functools.partial(self.hideOneTypePolygons, Shape.show_hide_labels[2]), 'T',
+                         icon='eye', tip='Hide Interscalene polygons', enabled=False)
+
+        showOneType2 = action(u'显示肌间沟标注',
+                         functools.partial(self.showOneTypePolygons, Shape.show_hide_labels[2]), 'G',
+                         icon='eye', tip='Hide Interscalene polygons', enabled=False)
 
         showLabelTextOnPolygons = action(
             u'显示标签名称',
@@ -431,7 +457,9 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             ),
             onLoadActive=(close, createMode, editMode),
 
-            onShapesPresent=(saveAs, hideAll, showAll,
+            onShapesPresent=(saveAs, hideAll, showAll, hideOneType, showOneType,
+                             hideOneType1, showOneType1,hideOneType2, showOneType2,
+                             openPrevImg, openNextImg,
                              showLabelTextOnPolygons,
                              changePolygonLine2Wide,
                              hideVertexes,
@@ -452,7 +480,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         addActions(self.menus.help, (help,))
         addActions(self.menus.view, (
             labels, None,
-            hideAll, showAll, None,
+            hideAll, showAll, hideOneType, showOneType, hideOneType1, showOneType1, hideOneType2, showOneType2, None,
+            openPrevImg, openNextImg, None,
             showLabelTextOnPolygons, changePolygonLine2Wide,
             hideVertexes, multiColorShape, None,
             zoomIn, zoomOut, zoomOrg, None,
@@ -775,6 +804,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             self.addLabel(shape)
         for item, shape in self.labelList.itemsToShapes:
             item.setCheckState(Qt.Checked if Shape.show_all_polygon else Qt.Unchecked)
+            for i in Shape.show_hide_labels:
+                if lib.isKeywordInString(i, shape.label):
+                    item.setCheckState(Qt.Checked if Shape.show_hide_global_state[str(i)] else Qt.Unchecked)
+
         self.canvas.loadShapes(shapes)
 
     def loadLabels(self, shapes):
@@ -929,8 +962,25 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
     def togglePolygons(self, value):
         Shape.show_all_polygon = value
+        for i in Shape.show_hide_labels:
+            Shape.show_hide_global_state[str(i)] = value
+
         for item, shape in self.labelList.itemsToShapes:
             item.setCheckState(Qt.Checked if value else Qt.Unchecked)
+
+    def hideOneTypePolygons(self, keyword):
+        Shape.show_hide_global_state[str(keyword)] = False
+
+        for item, shape in self.labelList.itemsToShapes:
+            if lib.isKeywordInString(keyword=keyword, string=shape.label):
+                item.setCheckState(Qt.Unchecked)
+
+    def showOneTypePolygons(self, keyword):
+        Shape.show_hide_global_state[str(keyword)] = True
+
+        for item, shape in self.labelList.itemsToShapes:
+            if lib.isKeywordInString(keyword=keyword, string=shape.label):
+                item.setCheckState(Qt.Checked)
 
     def toggleTextOnPolygons(self):
         Shape.label_text_on_polygon = not Shape.label_text_on_polygon

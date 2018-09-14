@@ -32,7 +32,19 @@ class Shape(object):
     scale = 1.0
     label_text_on_polygon = True
     shape_multi_color = True
+
+    show_hide_labels = [
+            ['BP'],
+            ['Interscalene'],
+            ['ASM', 'MSM', 'Vessel'],
+        ]
+    show_hide_global_state = {
+        str(show_hide_labels[0]): True,
+        str(show_hide_labels[1]): True,
+        str(show_hide_labels[2]): True,
+    }
     show_all_polygon = True
+
     show_wide_line = False
     show_vertexes = True
     shape_multi_color = None
