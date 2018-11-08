@@ -150,7 +150,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self._config = config
         self.multicolor = MultiColor()
 
-        Shape.shape_multi_color = self.multicolor
+        Shape.multi_color_object = self.multicolor
         Shape.label_text_on_polygon = self._config['labeltext_on_polygon']
         super(MainWindow, self).__init__()
         self.setWindowTitle(__appname__)
@@ -988,7 +988,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
     def toggleMultiColor(self):
         Shape.shape_multi_color = not Shape.shape_multi_color
-        self.uniqLabelList.toggle_colored(Shape.shape_multi_color)
+        self.uniqLabelList.toggle_colored(Shape.multi_color_object)
         self.uniqLabelList.update_color()
         self.repaint()
 
