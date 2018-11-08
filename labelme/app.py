@@ -1196,25 +1196,23 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             return
 
         currIndex = self.imageList.index(self.filename)
-        if currIndex - 1 >= 0:
-            filename = self.imageList[currIndex - 1]
-            if filename:
-                self.loadFile(filename)
+        filename = self.imageList[currIndex - 1]
+        if filename:
+            self.loadFile(filename)
+
 
     def openNextImg(self, _value=False, load=True):
         if not self.mayContinue():
             return
-
-        if len(self.imageList) <= 0:
+        total = len(self.imageList)
+        if total <= 0:
             return
 
-        filename = None
         if self.filename is None:
             filename = self.imageList[0]
         else:
             currIndex = self.imageList.index(self.filename)
-            if currIndex + 1 < len(self.imageList):
-                filename = self.imageList[currIndex + 1]
+            filename = self.imageList[(currIndex + 1) % total]
         self.filename = filename
 
         if self.filename and load:
