@@ -140,6 +140,72 @@ class LabelQListWidget(QtWidgets.QListWidget):
         return shapes
 
 
+class FunctionButtonModifyWindow(QtWidgets.QDialog):
+    def __init__(self):
+        super().__init__()
+        self.content = None
+        self.initUI()
+
+    def initUI(self):
+        self.setFixedSize(440, 320)
+        self.setWindowTitle(__appname__)
+        #self.setWindowIcon(QIcon(os.path.join(iconsDir, 'ico.png')))
+
+        self.initLoginLabels()
+        self.initLoginTextEdit()
+        self.initLoginBtn()
+        self.initLayout()
+
+    def initLayout(self):
+        self.hboxUN = QtWidgets.QHBoxLayout()
+        self.hboxUN.addStretch(1)
+        self.hboxUN.addWidget(self.lblName)
+        self.hboxUN.addWidget(self.txteditName)
+        self.hboxUN.addStretch(1)
+
+        self.hboxPW = QtWidgets.QHBoxLayout()
+        self.hboxPW.addStretch(1)
+        self.hboxPW.addWidget(self.lblValue)
+        self.hboxPW.addWidget(self.txteditValue)
+        self.hboxPW.addStretch(1)
+
+        self.hboxBtn = QtWidgets.QHBoxLayout()
+        self.hboxBtn.addStretch(1)
+        self.hboxBtn.addWidget(self.btnLogin)
+        self.hboxBtn.addStretch(1)
+
+        self.vbox = QtWidgets.QVBoxLayout()
+        self.vbox.addLayout(self.hboxUN)
+        self.vbox.addLayout(self.hboxPW)
+        self.vbox.addLayout(self.hboxBtn)
+
+        self.setLayout(self.vbox)
+
+    def initLoginBtn(self):
+        self.btnLogin = QtWidgets.QPushButton(u'确定')
+        self.btnLogin.setToolTip(u'点击按钮执行确认修改')
+        self.btnLogin.clicked.connect(self.commitChange)
+
+    def initLoginLabels(self):
+        self.lblName = QtWidgets.QLabel(u'按钮显示内容:')
+        self.lblValue = QtWidgets.QLabel(u'标签字符串:')
+
+    def initLoginTextEdit(self):
+        self.txteditName = QtWidgets.QLineEdit("user002")
+        self.txteditName.setToolTip(u"用汉字表达按钮操作的标签类型,\n例如:隐藏血管")
+        self.txteditValue = QtWidgets.QLineEdit("123456")
+        self.txteditValue.setToolTip(u"标签包含的英文部分, 多个标签以逗号分隔\n区分大小写\n例如: CA, CV")
+
+    def commitChange(self):
+        self.content = [self.txteditName.text()]
+        self.labels = self.txteditValue.text().split(',')
+        for i in range(len(self.labels)):
+            self.labels[i].strip()
+        self.content.append(self.labels)
+        print(self.content)
+        self.close()
+
+
 class MainWindow(QtWidgets.QMainWindow, WindowMixin):
     FIT_WINDOW, FIT_WIDTH, MANUAL_ZOOM = 0, 1, 2
 
@@ -372,6 +438,9 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         help = action(u'使用说明', self.tutorial, icon='help',
                       tip='Show tutorial page')
 
+        modifyShowHide = action(u'修改显示(隐藏)功能', self.modifyShowHide, None, 'edit',
+                       tip='change show or hide menu')
+
         zoom = QtWidgets.QWidgetAction(self)
         zoom.setDefaultWidget(self.zoomWidget)
         self.zoomWidget.setWhatsThis(
@@ -477,7 +546,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
         addActions(self.menus.file, (open_, opendir, self.menus.recentFiles,
                                      save, saveAs, close, None, quit))
-        addActions(self.menus.help, (help,))
+        addActions(self.menus.help, (help, modifyShowHide))
         addActions(self.menus.view, (
             labels, None,
             hideAll, showAll, hideOneType, showOneType, hideOneType1, showOneType1, hideOneType2, showOneType2, None,
@@ -646,6 +715,18 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
     def tutorial(self):
         url = 'https://github.com/wkentaro/labelme/tree/master/examples/tutorial'  # NOQA
         webbrowser.open(url)
+
+    def modifyShowHide(self):
+        mbox = FunctionButtonModifyWindow()
+        mbox.exec_()
+        showHideContent = mbox.content
+        if not showHideContent:
+            return
+        else:
+            Shape.show_hide_labels[0] = showHideContent[-1]
+            print(Shape.show_hide_labels[0])
+        return
+
 
     def toggleDrawingSensitive(self, drawing=True):
         """Toggle drawing sensitive.
@@ -1196,25 +1277,23 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             return
 
         currIndex = self.imageList.index(self.filename)
-        if currIndex - 1 >= 0:
-            filename = self.imageList[currIndex - 1]
-            if filename:
-                self.loadFile(filename)
+        filename = self.imageList[currIndex - 1]
+        if filename:
+            self.loadFile(filename)
+
 
     def openNextImg(self, _value=False, load=True):
         if not self.mayContinue():
             return
-
-        if len(self.imageList) <= 0:
+        total = len(self.imageList)
+        if total <= 0:
             return
 
-        filename = None
         if self.filename is None:
             filename = self.imageList[0]
         else:
             currIndex = self.imageList.index(self.filename)
-            if currIndex + 1 < len(self.imageList):
-                filename = self.imageList[currIndex + 1]
+            filename = self.imageList[(currIndex + 1) % total]
         self.filename = filename
 
         if self.filename and load:

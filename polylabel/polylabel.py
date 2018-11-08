@@ -39,7 +39,7 @@ def polylabel(polygon, precision=1.0):
     best_cell = get_centroid_cell(polygon)
 
     bbox_cell = Cell(min_x + width / 2., min_y + height / 2., 0, polygon)
-    if bbox_cell.dist > bbox_cell.dist:
+    if bbox_cell.dist > best_cell.dist:
         best_cell = bbox_cell
 
     while not cell_queue.empty():
