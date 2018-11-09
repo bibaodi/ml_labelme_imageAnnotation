@@ -47,7 +47,7 @@ class Shape(object):
 
     show_wide_line = False
     show_vertexes = True
-    shape_multi_color = None
+    multi_color_object = None
 
     def __init__(self, label=None, line_color=None, multi_color=None):
         self.label = label
@@ -72,7 +72,7 @@ class Shape(object):
             self.line_color = line_color
         if multi_color:
             self.multicolor = multi_color
-            Shape.shape_multi_color = multi_color
+            Shape.multi_color_object = multi_color
 
     def close(self):
         if len(self.points) <= 2:
