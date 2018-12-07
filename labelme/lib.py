@@ -86,6 +86,20 @@ class MultiColor:
         self.label_name2color = {'default': QtGui.QColor(0, 0, 0)}
 
     def create_color_map(self, N=256):
+        def getShadowColor(cmap):
+            fixMap = []
+            for item in cmap:
+                rgb = [item[0], item[1], item[2]]
+                import colorsys
+                yiq = colorsys.rgb_to_yiq(*rgb)  # [0~221, -125~135, -117~110]
+                if yiq[0] < 100.0 or abs(yiq[1]) < 40 or abs(yiq[2]) < 40:
+                    continue
+                if list(map(int, rgb)) in [[64, 64, 0], [128, 128, 64], [192, 0, 0]]:  # 排除指定颜色
+                    continue
+                fixMap.append([*rgb, item[3]])
+            print("size of fixMap:", len(fixMap))
+            return fixMap
+
         def bitget(byteval, idx):
             return ((byteval & (1 << idx)) != 0)
 
@@ -103,12 +117,15 @@ class MultiColor:
             cmap[i, 2] = b
             cmap[i, 3] = 255
         cmap = cmap.astype(np.uint8)
-        return cmap
+        return getShadowColor(cmap)
 
     def add_label(self, label=""):
         if label and label not in self.label_name2color:
             index = len(self.label_name2color)
-            rgb = self.cmap[255 - index]
+            if index < len(self.cmap):
+                rgb = self.cmap[index]
+            else:
+                rgb = [0, 238, 0, 255]  # green
             self.label_name2color[label] = QtGui.QColor(*rgb)
 
     def add_labels(self, labels=[]):
