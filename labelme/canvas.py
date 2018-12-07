@@ -226,7 +226,7 @@ class Canvas(QtWidgets.QWidget):
                     if self.current.isClosed():
                         self.finalise()
                 elif not self.outOfPixmap(pos):
-                    self.current = Shape(multi_color=Shape.shape_multi_color)
+                    self.current = Shape(multi_color=Shape.multi_color_object)
                     self.current.addPoint(pos)
                     self.line.points = [pos, pos]
                     self.setHiding()
