@@ -146,7 +146,7 @@ class Shape(object):
         for point in self.points:
             polygon_points.append([int(point.x()), int(point.y())])
         try:
-            p = polylabel([polygon_points], precision=1.0)
+            p = polylabel.polylabel(polygon_points, precision=1.0)
         except Exception as e:
             print(e)
             return [-1, -1]
