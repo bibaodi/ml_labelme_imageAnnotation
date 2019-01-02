@@ -75,6 +75,32 @@ class EscapableQListWidget(QtWidgets.QListWidget):
         super(EscapableQListWidget, self).__init__()
         self.multi_color = multicolor
         self.isColored = False
+        self._labels = []
+
+    @property
+    def labels(self):
+        return self._labels
+
+    def addItem(self, *__args):
+        if __args[0] and __args[0] not in self._labels:
+            self._labels.append(__args[0])
+        else:
+            logger.warning("{0} already exists!".format(__args[0]))
+            return
+        count = self.count()
+        combine = lib.HotKeys.combineLabelStr(count, __args[0])
+        if count <= 9:
+            super().addItem(combine)
+        else:
+            super().addItem(*__args)
+
+    def addItems(self, Iterable, p_str=None):
+        if isinstance(Iterable, list):
+            for i in Iterable:
+                if isinstance(i, str):
+                    self.addItem(i)
+        else:
+            super().addItem(Iterable)
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key_Escape:
@@ -398,6 +424,11 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         showOneType2 = action(u'显示肌间沟标注',
                          functools.partial(self.showOneTypePolygons, Shape.show_hide_labels[2]), 'G',
                          icon='eye', tip='Hide Interscalene polygons', enabled=False)
+        hotkeys = []
+        for i in range(10):
+            _hotkey = action(u'快捷键{0}'.format(i), functools.partial(self.hideOrShow, i), str(i),
+                         icon='eye', tip='Hide/Show', enabled=False)
+            hotkeys.append(_hotkey)
 
         showLabelTextOnPolygons = action(
             u'显示标签名称',
@@ -529,7 +560,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
             onShapesPresent=(saveAs, hideAll, showAll, hideOneType, showOneType,
                              hideOneType1, showOneType1, hideOneType2, showOneType2,
-                             showLabelTextOnPolygons,
+                             showLabelTextOnPolygons, hotkeys[0], hotkeys[1], hotkeys[2], hotkeys[3],hotkeys[4], hotkeys[5], hotkeys[6], hotkeys[7], hotkeys[8], hotkeys[9],
                              changePolygonLine2Wide,
                              hideVertexes,
                              multiColorShape),
@@ -549,12 +580,14 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         addActions(self.menus.help, (help, modifyShowHide))
         addActions(self.menus.view, (
             labels, None,
-            hideAll, showAll, hideOneType, showOneType, hideOneType1, showOneType1, hideOneType2, showOneType2, None,
-            openPrevImg, openNextImg, None,
-            showLabelTextOnPolygons, changePolygonLine2Wide,
             hideVertexes, multiColorShape, None,
             zoomIn, zoomOut, zoomOrg, None,
-            fitWindow, fitWidth))
+            fitWindow, fitWidth, None,
+            openPrevImg, openNextImg, None,
+            showLabelTextOnPolygons, changePolygonLine2Wide, None,
+            hideAll, showAll, hideOneType, showOneType, hideOneType1, showOneType1, hideOneType2, showOneType2, None,
+            hotkeys[0], hotkeys[1], hotkeys[2], hotkeys[3], hotkeys[4], hotkeys[5], hotkeys[6], hotkeys[7], hotkeys[8],
+            hotkeys[9], None))
 
         self.menus.file.aboutToShow.connect(self.updateFileMenu)
 
@@ -774,6 +807,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
         for i in range(self.uniqLabelList.count()):
             l = self.uniqLabelList.item(i).text()
+            l = self.uniqLabelList.labels
             if self._config['validate_label'] in ['exact', 'instance']:
                 if l == label:
                     return True
@@ -1062,6 +1096,22 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         for item, shape in self.labelList.itemsToShapes:
             if lib.isKeywordInString(keyword=keyword, string=shape.label):
                 item.setCheckState(Qt.Checked)
+
+    def hideOrShow(self, shortcut):
+        logger.info("shortcout is {0}".format(shortcut))
+        keystr = lib.HotKeys.hotkeyStr(shortcut)
+        string = None
+        for i in range(self.uniqLabelList.count()):
+            combineText = self.uniqLabelList.item(i).text()
+            if keystr in combineText:
+                string = lib.HotKeys.split(combineText)
+                break
+        for item, shape in self.labelList.itemsToShapes:
+            if lib.isKeywordInString(keyword=[string], string=shape.label):
+                if item.checkState() == Qt.Checked:
+                    item.setCheckState(Qt.Unchecked)
+                else:
+                    item.setCheckState(Qt.Checked)
 
     def toggleTextOnPolygons(self):
         Shape.label_text_on_polygon = not Shape.label_text_on_polygon
