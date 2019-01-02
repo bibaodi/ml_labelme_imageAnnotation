@@ -152,7 +152,7 @@ class HotKeys:
         return "{0}:{1}".format(HotKeys.prefix, sequexce)
 
     def combineLabelStr(sequence, text):
-        return "({0}:{2}){1}".format(HotKeys.prefix, text, sequence)
+        return "{1}({0}:{2})".format(HotKeys.prefix, text, sequence)
 
     def split(combineText):
-        return combineText.split(')')[-1]
+        return combineText.split('(')[0]
