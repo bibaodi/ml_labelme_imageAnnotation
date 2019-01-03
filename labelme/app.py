@@ -805,9 +805,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         if self._config['validate_label'] is None:
             return True
 
-        for i in range(self.uniqLabelList.count()):
-            l = self.uniqLabelList.item(i).text()
-            l = self.uniqLabelList.labels
+        for i in range(len(self.uniqLabelList.labels)):
+            l = self.uniqLabelList.labels[i]
             if self._config['validate_label'] in ['exact', 'instance']:
                 if l == label:
                     return True
