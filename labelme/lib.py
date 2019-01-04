@@ -10,6 +10,10 @@ here = osp.dirname(osp.abspath(__file__))
 
 
 def isKeywordInString(keyword, string):
+    if not isinstance(keyword, list):
+        return False
+    if keyword and not isinstance(keyword[0], str):
+        return False
     for k in keyword:
         if k in string:
             return True
@@ -137,3 +141,18 @@ class MultiColor:
         if label and label not in self.label_name2color:
             self.add_label(label)
         return self.label_name2color[label]
+
+
+class HotKeys:
+    prefix = u"快捷键"
+    def __init__(self):
+        self.readme = u"用于支持快捷键动态与labels绑定"
+
+    def hotkeyStr(sequexce):
+        return "{0}:{1}".format(HotKeys.prefix, sequexce)
+
+    def combineLabelStr(sequence, text):
+        return "{1}({0}:{2})".format(HotKeys.prefix, text, sequence)
+
+    def split(combineText):
+        return combineText.split('(')[0]
