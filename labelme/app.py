@@ -88,7 +88,7 @@ class EscapableQListWidget(QtWidgets.QListWidget):
             logger.warning("{0} already exists!".format(__args[0]))
             return
         count = self.count()
-        combine = lib.HotKeys.combineLabelStr(count, __args[0])
+        combine = lib.HotKeys.combineLabelStr(((count + 1) % 10), __args[0])
         if count <= 9:
             super().addItem(combine)
         else:
