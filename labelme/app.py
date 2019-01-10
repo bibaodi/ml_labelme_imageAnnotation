@@ -166,6 +166,28 @@ class LabelQListWidget(QtWidgets.QListWidget):
         return shapes
 
 
+class ImageQListWidget(QtWidgets.QListWidget):
+    def __init__(self):
+        super().__init__()
+        self._images = []
+
+    def clear(self):
+        super().clear()
+        self._images.clear()
+
+    @property
+    def images(self):
+        return self._images
+
+    @images.setter
+    def images(self, image):
+        if not os.path.exists(image):
+            return
+        if image in self._images:
+            return
+        self._images.append(image)
+
+
 class FunctionButtonModifyWindow(QtWidgets.QDialog):
     def __init__(self):
         super().__init__()
@@ -300,7 +322,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.dock.setObjectName('Labels')
         self.dock.setWidget(self.labelListContainer)
 
-        self.fileListWidget = QtWidgets.QListWidget()
+        self.fileListWidget = ImageQListWidget()
         self.fileListWidget.itemSelectionChanged.connect(
             self.fileSelectionChanged)
         filelistLayout = QtWidgets.QVBoxLayout()
@@ -844,8 +866,11 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
         if not self.mayContinue():
             return
-
-        currIndex = self.imageList.index(str(item.text()))
+        txt = item.text()
+        currIndex = 0
+        for i in self.imageList:
+            if txt in i:
+                currIndex = self.imageList.index(i)
         if currIndex < len(self.imageList):
             filename = self.imageList[currIndex]
             if filename:
@@ -1530,10 +1555,11 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
     @property
     def imageList(self):
-        lst = []
-        for i in range(self.fileListWidget.count()):
-            item = self.fileListWidget.item(i)
-            lst.append(item.text())
+        #lst = []
+        lst = self.fileListWidget.images
+        #for i in range(self.fileListWidget.count()):
+        #    item = self.fileListWidget.item(i)
+        #    lst.append(item.text())
         return lst
 
     def importDirImages(self, dirpath, load=True):
@@ -1544,8 +1570,9 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.filename = None
         self.fileListWidget.clear()
         for imgPath in self.scanAllImages(dirpath):
-            item = QtWidgets.QListWidgetItem(imgPath)
+            item = QtWidgets.QListWidgetItem(os.path.basename(imgPath))
             self.fileListWidget.addItem(item)
+            self.fileListWidget.images = imgPath
         self.openNextImg(load=load)
 
     def scanAllImages(self, folderPath):
