@@ -27,10 +27,10 @@ exe = EXE(
     a.scripts,
     exclude_binaries=True,
     name='labelme',
-    debug=True,
+    debug=False,
     strip=False,
     upx=True,
-    console=True,
+    console=False,
     icon='labelme/icons/icon.ico',
     version='version_windows.rc'
 )
