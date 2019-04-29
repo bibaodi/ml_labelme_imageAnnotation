@@ -25,22 +25,19 @@ pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.zipfiles,
-    a.datas,
+    exclude_binaries=True,
     name='labelme',
     debug=False,
     strip=False,
     upx=True,
-    runtime_tmpdir='temp',
     console=False,
     icon='labelme/icons/icon.ico',
     version='version_windows.rc'
 )
-app = BUNDLE(
+coll = COLLECT(
     exe,
+    a.binaries,
+    a.zipfiles,
+    a.datas,
     name='labelme.app',
-    icon='labelme/icons/icon.icns',
-    bundle_identifier=None,
-    info_plist={'NSHighResolutionCapable': 'True'},
 )
