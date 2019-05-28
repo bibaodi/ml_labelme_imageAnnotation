@@ -1249,6 +1249,13 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 self.status("Error reading %s" % label_file)
                 return False
             self.imageData = self.labelFile.imageData
+            from labelme import ai
+            self.ai = ai.ImagePreProcess(self.imageData)
+            model_file = r"F:\tmpdata\model2019\models5.0\linknet_Plaque.V5.0.total.aug_0509_96.pb"
+            self.runner = ai.SegmentationRunner()
+            self.runner.load_model(model_file, 96)
+            y = self.runner.predict(self.ai.image_processed)
+            print(y.shape)
             self.imagePath = os.path.join(os.path.dirname(label_file),
                                           self.labelFile.imagePath)
             self.lineColor = QtGui.QColor(*self.labelFile.lineColor)
