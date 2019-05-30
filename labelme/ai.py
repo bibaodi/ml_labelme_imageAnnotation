@@ -4,6 +4,7 @@
 
 import os
 import math
+import time
 import cv2
 import tensorflow as tf
 import numpy as np
@@ -376,7 +377,6 @@ class PredictImage(object):
         self.runner = runner
 
     def process_predict(self, image_data, epsilon=0.01):
-        import time
         t0 = time.perf_counter()
         pre = ImagePreProcess(image_data, model_image_size=self.model_image_size)
         delta = time.perf_counter() - t0
