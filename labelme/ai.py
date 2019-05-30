@@ -71,17 +71,21 @@ def crop_image(image: np.ndarray):
 
 class ImagePreProcess(object):
     """crop image to square multiple of 32 and then resize."""
-    def __init__(self, image_data=None, model_size=96, do_clahe=False):
+    def __init__(self, image_data=None, model_image_size=96, do_clahe=False):
         self.image_origin = None
         self.image_processed = None
-        self.image_size = model_size
+        self.image_size = model_image_size
+        self.croped_size = None
+        self.origin_size = None
         if image_data:
             image_binary = copy.deepcopy(image_data)
             img_array = np.asarray(bytearray(image_binary), dtype=np.uint8)
             self.image_origin = cv2.imdecode(img_array, cv2.IMREAD_GRAYSCALE)
-            log.info(f"image shape:{self.image_origin.shape}")
+            self.origin_size = self.image_origin.shape
+            log.info(f"image origin shape:{self.origin_size}")
             self.image_processed = crop_image(self.image_origin)
-            log.info(f"ori:({self.image_origin.shape}), croped:({self.image_processed.shape})")
+            self.croped_size = self.image_processed.shape
+            log.info(f"ori:({self.origin_size}), croped:({self.croped_size})")
             self.image_processed = resize(self.image_processed, size=96)
             log.info(f"ori:({self.image_origin.shape}), resized:({self.image_processed.shape})")
             if do_clahe:
@@ -149,6 +153,9 @@ class SegmentationRunner(object):
         ops = self.graph.get_operations()
         self.x, self.y = ops[0].outputs[0], ops[-1].outputs[0]
 
+    def prepare_session(self):
+        self.sess = tf.Session(graph=self.graph)
+
     def predict(self, x_img):
         """
         Predict on a array of images
@@ -157,40 +164,41 @@ class SegmentationRunner(object):
         Returns:
             np.ndarray: nrow x ncol x nch mask prediction probability
         """
-        with tf.Session(graph=self.graph) as sess:
-            ypred = sess.run(self.y, feed_dict={self.x: x_img[None]})[0]
+        if self.sess:
+            ypred = self.sess.run(self.y, feed_dict={self.x: x_img[None]})[0]
         if self.output_type == 'classifier':
             return ypred.flatten()
         return ypred
 
-def threshold(imgs, thresh):
+
+def threshold(img, thresh):
     """
     Digitizes image based on probability threshold.
 
     Args:
-        imgs (ndarray): Full (n_image, n_row, n_col, n_channel) image array
+        img (ndarray): (n_row, n_col, n_channel) image data array
         thresh (float): Threshold value between 0 and 1
 
     Returns:
         ndarray: Digitized mask array
     """
-    ret = np.zeros(imgs.shape)
-    nch = imgs.shape[-1]
-    for ct, img in enumerate(imgs):
-        if nch == 1:
-            ret[ct, :, :, 0] = cv2.threshold(img, thresh, 1, cv2.THRESH_BINARY)[1].astype(np.uint8)
-        else:
-            ret[ct, :, :, :] = cv2.threshold(img, thresh, 1, cv2.THRESH_BINARY)[1].astype(np.uint8)
-    return ret
+    log.info(f"img:{img.shape}, threshold:{thresh}")
+    thresholded_img = np.zeros(img.shape)
+    nch = img.shape[-1]
+    if nch == 1:
+        thresholded_img[:, :, 0] = cv2.threshold(img, thresh, 1, cv2.THRESH_BINARY)[1].astype(np.uint8)
+    else:
+        thresholded_img[:, :, :] = cv2.threshold(img, thresh, 1, cv2.THRESH_BINARY)[1].astype(np.uint8)
+    return thresholded_img
 
 
-def threshold_on_pixel_count(imgs, pc=0.005):
+def threshold_on_pixel_count(img, pc=0.005):
     """
     Threshold images on percentage of non-zero pixels. Zero out masks with
     pixel_percentage < pc.
 
     Args:
-        imgs (ndarray): Full (n_image, n_row, n_col, n_channel) image array
+        img (ndarray): (n_row, n_col, n_channel) image array
         pc (float): Percentage of non-zero pixels
 
     Returns:
@@ -199,9 +207,10 @@ def threshold_on_pixel_count(imgs, pc=0.005):
     if not 0 < pc < 1:
         raise ValueError('pc must be in [0,1]')
 
-    pixel_per = np.array([np.sum(y)/y.size for y in imgs])
-    imgs[pixel_per<pc] = 0
-    return imgs
+    pixel_per = np.array(np.sum(img)/img.size)
+    log.debug(f"pixel: {pixel_per.shape, pixel_per}")
+    img[pixel_per < pc] = 0
+    return img
 
 
 def prune_components(img, min_area_per=0.002, deep_prune=True):
@@ -217,17 +226,13 @@ def prune_components(img, min_area_per=0.002, deep_prune=True):
     Returns:
         np.ndarray: Output mask
     """
-
+    log.info(f"prune_components: img{img.shape}")
     nch = img.shape[-1]
     masks = np.zeros_like(img)
     for ct in range(nch):
-        # get contours from image
-        image, contours, hier = cv2.findContours(img[:, :, ct].astype(np.uint8), cv2.RETR_EXTERNAL,
-                                                 cv2.CHAIN_APPROX_SIMPLE)
-
+        img_procssed, contours, _ = cv2.findContours(img[:, :, ct].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         # for each contour
-        mask = np.zeros(image.shape, dtype=np.uint8)
-
+        mask = np.zeros(img_procssed.shape, dtype=np.uint8)
         min_area = mask.size * min_area_per
 
         # sort contours by area
@@ -235,7 +240,6 @@ def prune_components(img, min_area_per=0.002, deep_prune=True):
         area_idx = np.argsort(areas)[::-1]
         areas = areas[area_idx]
         sorted_contours = np.array([c for c in contours])[area_idx]
-
         # get rid of small contours
         sorted_contours = np.array(sorted_contours)[areas >= min_area]
 
@@ -250,7 +254,6 @@ def prune_components(img, min_area_per=0.002, deep_prune=True):
                 # get convex hull
                 hull = cv2.convexHull(cnt)
                 cv2.drawContours(mask, [hull], -1, 1, -1)
-
         else:
             for cnt in sorted_contours:
                 cv2.drawContours(mask, [cnt], -1, 1, -1)
@@ -264,7 +267,7 @@ def get_labels_from_mask(masks):
     Get binary labels from input segmentation masks.
     Masks must be 0's and 1's only
     """
-    return np.array(np.sum(masks, axis=(1, 2, 3)) > 0, dtype=np.uint8)
+    return np.array(np.sum(masks, axis=(0, 1, 2)) > 0, dtype=np.uint8)
 
 
 class ImagePostProcess(object):
@@ -279,6 +282,7 @@ class ImagePostProcess(object):
         self.thresh = None
         self.pc = None
         self.cc = None
+        self.background = "_background_"
         if thresh and isinstance(thresh, float):
             self.thresh = thresh
         if pc and isinstance(pc, float):
@@ -287,30 +291,106 @@ class ImagePostProcess(object):
             self.cc = cc
         pass
 
-    def apply_all_thresholds(self, img, thresh=0.26, pc=0.01, cc=True):
+    def apply_all_thresholds(self, img, p_thresh=None, p_pc=None, p_cc=None):
         """
         Apply post processing to images.
         Args:
             img (ndarray): the image's predict array. nrow x xcol x nchannel
-            thresh :Threshold based on probability value (thresh)
-            pc: Threshold on pixel percentage (pc)
-            cc: Remove small connected components (cc)
+            p_thresh :Threshold based on probability value (thresh)
+            p_pc: Threshold on pixel percentage (pc)
+            p_cc: Remove small connected components (cc)
         Returns:
             ndarray: processed image array by threshold
         """
-        Y_pred_thresh = threshold(img, thresh)
-        Y_pred_thresh = threshold_on_pixel_count(Y_pred_thresh, pc)
+
+        thresh = p_thresh if p_thresh and isinstance(p_thresh, float) else self.thresh
+        pc = p_pc if p_pc and isinstance(p_pc, float) else self.pc
+        cc = p_cc if p_cc and isinstance(p_cc, float) else self.cc
+        y_pred_thresh = threshold(img, thresh)
+        y_pred_thresh = threshold_on_pixel_count(y_pred_thresh, pc)
         if cc:
-            Y_pred_thresh = np.array(
-                list(map(lambda x: prune_components(img=x, min_area_per=0.002, deep_prune=False).reshape(x.shape),
-                         Y_pred_thresh)))
-        y_thresh_labels = get_labels_from_mask(Y_pred_thresh)
+            y_pred_thresh = np.array(prune_components(img=y_pred_thresh, min_area_per=0.002,
+                                                      deep_prune=False).reshape(y_pred_thresh.shape))
+        log.info(f"apply threshold: img={y_pred_thresh.shape}")
 
-        return Y_pred_thresh, y_thresh_labels
+        return y_pred_thresh
 
-    def resize_masks(self):
+    def scale_masks(self, masks, size, interpolation=cv2.INTER_NEAREST):
+        """ Resize masks
+
+        Args:
+            masks (ndarray): Single image's masks array
+            size (int): Targe output size
+            interpolation (int): Interpolation method
+
+        Returns:
+            ndarray: Resized masks array
+        """
+        return np.dstack([resize(masks[..., ii][..., None], size=size, interpolation=interpolation)
+                          for ii in range(masks.shape[-1])])
+
+    def transfer_mask2contour(self, masks, labels, epsilon:float):
+        """ Get contours from masks
+        Args:
+            masks (ndarray): Single image's masks array
+            labels (list): the list of labeles, order must equivalent to the model's output
+            epsilon: Parameter specifying the approximation accuracy.
+        Returns:
+            dict: The dict is all labels and contours, each label contain a list to contours
+        """
+        d = {key: [] for key in labels}
+        log.info(f"masks={masks.shape}")
+        for i, label in enumerate(labels):
+            if self.background in label:
+                continue
+            _, contours, _ = cv2.findContours(masks[:, :, i].astype(np.uint8), cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
+            for contour in contours:
+                if epsilon > 0:
+                    eps = epsilon * cv2.arcLength(contour, True)
+                    approx = cv2.approxPolyDP(contour, eps, True)
+                    approx[:, :, 0] += math.ceil((1712-964)/2)
+                    d[label].append(approx)
+                else:
+                    contour[:, :, 0] += math.ceil((1712-964)/2)
+                    d[label].append(contour)
+        for key in d:
+            log.info(f"contours: {key}:{len(d[key])}")
+        return d
         pass
 
-    def transfer_mask2contour(self):
-        pass
-    
+
+class PredictImage(object):
+    def __init__(self, model_file, model_desc_file, model_image_size: int):
+        valid_path = lambda x: (True if x and isinstance(x, str) and os.path.isfile(x) else False)
+        self.model_file = model_file if valid_path(model_file) else None
+        self.model_desc_file = model_desc_file if valid_path(model_desc_file) else None
+        self.model_image_size = model_image_size
+        self.contours = None
+        self.runner = None
+        self.init_model()
+
+    def init_model(self):
+        runner = SegmentationRunner()
+        runner.load_model(self.model_file, self.model_image_size)
+        runner.prepare_session()
+        self.runner = runner
+
+    def process_predict(self, image_data, epsilon=0.01):
+        import time
+        t0 = time.perf_counter()
+        pre = ImagePreProcess(image_data, model_image_size=self.model_image_size)
+        delta = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        log.debug(f"+++++++++++++++++++++++++++++ pre cost: {delta}")
+        y = self.runner.predict(pre.image_processed)
+        delta = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        log.debug(f"+++++++++++++++++++++++++++++ predict cost: {delta}")
+        post = ImagePostProcess(thresh=0.26, pc=0.005, cc=True)
+        y_thre = post.apply_all_thresholds(y)
+        y_resized = post.scale_masks(y_thre, pre.croped_size[0])
+        labellist = ['CA', 'JV', 'Plaque', '_background_']
+        contours = post.transfer_mask2contour(y_resized, labellist, epsilon=epsilon)
+        delta = time.perf_counter() - t0
+        log.debug(f"+++++++++++++++++++++++++++++ post cost: {delta}")
+        return contours

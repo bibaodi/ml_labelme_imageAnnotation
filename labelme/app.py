@@ -263,6 +263,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             config = get_config()
         self._config = config
         self.multicolor = MultiColor()
+        from labelme import ai
+        model_file = r"F:\tmpdata\model2019\models5.0\linknet_Plaque.V5.0.total.aug_0509_96.pb"
+        model_desc_file = r"F:\tmpdata\model2019\models5.0\plaq_v5.0_total.xml"
+        self.predictor = ai.PredictImage(model_file=model_file, model_desc_file=model_desc_file, model_image_size=96)
 
         Shape.multi_color_object = self.multicolor
         Shape.label_text_on_polygon = self._config['labeltext_on_polygon']
@@ -940,6 +944,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
     def loadShapes(self, shapes):
         for shape in shapes:
+            print("AI.shape:", shape.label, shape.points)
             self.addLabel(shape)
         for item, shape in self.labelList.itemsToShapes:
             item.setCheckState(Qt.Checked if Shape.show_all_polygon else Qt.Unchecked)
@@ -961,6 +966,14 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 shape.line_color = QtGui.QColor(*line_color)
             if fill_color:
                 shape.fill_color = QtGui.QColor(*fill_color)
+        for label in self.contours:
+            for contour in self.contours[label]:
+                shape = Shape(label='AI:'+label, multi_color=self.multicolor)
+                #print("add contour to point:", type(contour), contour.shape)
+                for point in contour:
+                    shape.addPoint(QtCore.QPointF(point[0][0], point[0][1]))
+                shape.close()
+                s.append(shape)
         self.loadShapes(s)
 
     def saveLabels(self, filename):
@@ -1232,6 +1245,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 LabelFile.isLabelFile(label_file):
             try:
                 self.labelFile = LabelFile(label_file)
+                #for i in self.labelFile.shapes:
+                    #print("labelFile:", type(i), type(i[1]), i)
                 # FIXME: PyQt4 installed via Anaconda fails to load JPEG
                 # and JSON encoded images.
                 # https://github.com/ContinuumIO/anaconda-issues/issues/131
@@ -1249,13 +1264,6 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 self.status("Error reading %s" % label_file)
                 return False
             self.imageData = self.labelFile.imageData
-            from labelme import ai
-            self.ai = ai.ImagePreProcess(self.imageData)
-            model_file = r"F:\tmpdata\model2019\models5.0\linknet_Plaque.V5.0.total.aug_0509_96.pb"
-            self.runner = ai.SegmentationRunner()
-            self.runner.load_model(model_file, 96)
-            y = self.runner.predict(self.ai.image_processed)
-            print(y.shape)
             self.imagePath = os.path.join(os.path.dirname(label_file),
                                           self.labelFile.imagePath)
             self.lineColor = QtGui.QColor(*self.labelFile.lineColor)
@@ -1270,6 +1278,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 self.imagePath = filename
             self.labelFile = None
         image = QtGui.QImage.fromData(self.imageData)
+        self.contours = self.predictor.process_predict(self.imageData)
         if image.isNull():
             formats = ['*.{}'.format(fmt.data().decode())
                        for fmt in QtGui.QImageReader.supportedImageFormats()]
@@ -1285,6 +1294,17 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.canvas.loadPixmap(QtGui.QPixmap.fromImage(image))
         if self.labelFile:
             self.loadLabels(self.labelFile.shapes)
+        else:
+            s = []
+            for label in self.contours:
+                for contour in self.contours[label]:
+                    shape = Shape(label='AI:' + label, multi_color=self.multicolor)
+                    # print("add contour to point:", type(contour), contour.shape)
+                    for point in contour:
+                        shape.addPoint(QtCore.QPointF(point[0][0], point[0][1]))
+                    shape.close()
+                    s.append(shape)
+            self.loadShapes(s)
         self.setClean()
         self.canvas.setEnabled(True)
         self.adjustScale(initial=True)
