@@ -504,16 +504,20 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                        tip='change show or hide menu')
 
         useAiPredictor = action(
-            u'启用AI预测功能',
+            u'开(关)AI预测功能',
             self.toggleAiPredictor,
             icon='Ai', tip='toggle Ai Predictor',
             checkable=True, enabled=True)
         useAiApproximate = action(
-            u'启用轮廓近似功能',
+            u'开(关)轮廓近似功能',
             self.toggleAiApproximate,
             icon='approximate', tip='toggle Ai Approximate',
             checkable=True, enabled=True)
-
+        usePredictionAsAnnotation = action(
+            u'采用当前预测作为标注',
+            self.transPrediction2Annotation,
+            icon='apply', tip='apply Ai Prediction',
+            checkable=False, enabled=False)
 
         zoom = QtWidgets.QWidgetAction(self)
         zoom.setDefaultWidget(self.zoomWidget)
@@ -606,7 +610,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                              showLabelTextOnPolygons, hotkeys[0], hotkeys[1], hotkeys[2], hotkeys[3],hotkeys[4], hotkeys[5], hotkeys[6], hotkeys[7], hotkeys[8], hotkeys[9],
                              changePolygonLine2Wide,
                              hideVertexes,
-                             multiColorShape),
+                             multiColorShape, usePredictionAsAnnotation),
         )
 
         self.menus = struct(
@@ -622,7 +626,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                                      save, saveAs, close, None, quit))
         addActions(self.menus.help, (help, modifyShowHide))
         addActions(self.menus.view, (
-            useAiPredictor, useAiApproximate, None,
+            useAiPredictor, useAiApproximate, usePredictionAsAnnotation, None,
             labels, None,
             hideVertexes, multiColorShape, None,
             zoomIn, zoomOut, zoomOrg, None,
@@ -1205,6 +1209,11 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         else:
             QtWidgets.QMessageBox.information(self, u"提示", u"近似功能已经关闭, 下一张图片生效",
                                               QtWidgets.QMessageBox.Ok, QtWidgets.QMessageBox.Ok)
+
+    def transPrediction2Annotation(self):
+        self.canvas.transferShape2Annotation()
+        self.setDirty()
+        self.repaint()
 
     def hidePolygonVertexes(self):
         Shape.show_vertexes = not Shape.show_vertexes

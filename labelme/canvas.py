@@ -675,6 +675,10 @@ class Canvas(QtWidgets.QWidget):
         self.current = None
         self.repaint()
 
+    def transferShape2Annotation(self):
+        for shape in self.shapes:
+            shape.is_generated_by_ai = False
+
     def setShapeVisible(self, shape, value):
         self.visible[shape] = value
         self.repaint()
