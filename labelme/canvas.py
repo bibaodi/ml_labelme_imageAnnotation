@@ -479,7 +479,18 @@ class Canvas(QtWidgets.QWidget):
 
         p.drawPixmap(0, 0, self.pixmap)
         Shape.scale = self.scale
+        ai_generate_shapes = []
+        human_generate_shapes = []
         for shape in self.shapes:
+            if shape.is_generated_by_ai:
+                ai_generate_shapes.append(shape)
+            else:
+                human_generate_shapes.append(shape)
+        for i in range(len(self.shapes)):
+            if i < len(ai_generate_shapes):
+                shape = ai_generate_shapes[i]
+            else:
+                shape = human_generate_shapes[i-len(ai_generate_shapes)]
             if (shape.selected or not self._hideBackround) and \
                     self.isVisible(shape):
                 shape.fill = shape.selected or shape == self.hShape

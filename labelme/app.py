@@ -944,7 +944,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
     def loadShapes(self, shapes):
         for shape in shapes:
-            print("AI.shape:", shape.label, shape.points)
+            #print("AI.shape:", shape.label, shape.points)
             self.addLabel(shape)
         for item, shape in self.labelList.itemsToShapes:
             item.setCheckState(Qt.Checked if Shape.show_all_polygon else Qt.Unchecked)
@@ -968,7 +968,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 shape.fill_color = QtGui.QColor(*fill_color)
         for label in self.contours:
             for contour in self.contours[label]:
-                shape = Shape(label='AI:'+label, multi_color=self.multicolor)
+                shape = Shape(label=label, multi_color=self.multicolor)
+                shape.is_generated_by_ai = True
                 #print("add contour to point:", type(contour), contour.shape)
                 for point in contour:
                     shape.addPoint(QtCore.QPointF(point[0][0], point[0][1]))
@@ -1294,12 +1295,13 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.canvas.loadPixmap(QtGui.QPixmap.fromImage(image))
         if self.labelFile:
             self.loadLabels(self.labelFile.shapes)
-        else:
+        elif self.contours:
             s = []
             for label in self.contours:
                 for contour in self.contours[label]:
-                    shape = Shape(label='AI:' + label, multi_color=self.multicolor)
-                    # print("add contour to point:", type(contour), contour.shape)
+                    #shape = Shape(label='AI:' + label, multi_color=self.multicolor)
+                    shape = Shape(label=label, multi_color=self.multicolor)
+                    shape.is_generated_by_ai = True
                     for point in contour:
                         shape.addPoint(QtCore.QPointF(point[0][0], point[0][1]))
                     shape.close()

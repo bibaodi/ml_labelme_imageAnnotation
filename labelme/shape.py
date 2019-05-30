@@ -1,5 +1,5 @@
 from qtpy import QtGui
-
+from qtpy import QtCore
 from labelme.lib import distance
 from labelme import logger
 from polylabel import polylabel
@@ -55,6 +55,7 @@ class Shape(object):
         self.fill = False
         self.selected = False
         self.multicolor = None
+        self.is_generated_by_ai = False
 
         self._highlightIndex = None
         self._highlightMode = self.NEAR_VERTEX
@@ -103,10 +104,16 @@ class Shape(object):
             if Shape.shape_multi_color and self.label and self.multicolor:
                 color = self.multicolor.get_color(self.label)
             pen = QtGui.QPen(color)
-            # Try using integer sizes for smoother drawing(?)
-            pen.setWidth(max(1, int(round(2.0 / self.scale))))
-            painter.setPen(pen)
+            if self.is_generated_by_ai:
+                pen.setStyle(QtCore.Qt.DashLine)
+                pen.setWidth(max(1, int(round(1.0 / self.scale))))
+            else:
+                pen.setStyle(QtCore.Qt.SolidLine)
+                pen.setWidth(max(1, int(round(2.0 / self.scale))))
 
+            # Try using integer sizes for smoother drawing(?)
+
+            painter.setPen(pen)
             line_path = QtGui.QPainterPath()
             vrtx_path = QtGui.QPainterPath()
 
@@ -123,9 +130,9 @@ class Shape(object):
             if self.isClosed():
                 line_path.lineTo(self.points[0])
 
-
-            painter.drawPath(vrtx_path)
-            painter.fillPath(vrtx_path, self.vertex_fill_color)
+            if not self.is_generated_by_ai:
+                painter.drawPath(vrtx_path)
+                painter.fillPath(vrtx_path, self.vertex_fill_color)
             if Shape.show_wide_line:
                 newcolor = QtGui.QColor(color.red(), color.green(), color.blue(), 64)
                 pen.setColor(newcolor)
@@ -139,6 +146,11 @@ class Shape(object):
                 color = self.select_fill_color \
                     if self.selected else self.fill_color
                 painter.fillPath(line_path, color)
+            if self.is_generated_by_ai:
+                #color = self.line_color
+                #color.setAlpha(128)
+                #painter.fillPath(line_path, color)
+                pass
 
     def getPolygonRepresetativePoint(self):
         polygon_points = []
@@ -185,6 +197,9 @@ class Shape(object):
             painter.setFont(font)
 
             text = self.getAbbreviationInLabel()
+            if self.is_generated_by_ai:
+                text += "(AI)"
+                print("text: ", text)
             center_x = re_ponit[0] - painter.fontMetrics().width(text) / 2
             center_y = re_ponit[1] + painter.fontMetrics().height() / 2
 

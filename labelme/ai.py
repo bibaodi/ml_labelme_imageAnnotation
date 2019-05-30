@@ -389,7 +389,7 @@ class PredictImage(object):
         post = ImagePostProcess(thresh=0.26, pc=0.005, cc=True)
         y_thre = post.apply_all_thresholds(y)
         y_resized = post.scale_masks(y_thre, pre.croped_size[0])
-        labellist = ['CA', 'JV', 'Plaque', '_background_']
+        labellist = ['颈动脉:CA', '颈静脉:JV', '斑块:Plaque', '_background_']
         contours = post.transfer_mask2contour(y_resized, labellist, epsilon=epsilon)
         delta = time.perf_counter() - t0
         log.debug(f"+++++++++++++++++++++++++++++ post cost: {delta}")
