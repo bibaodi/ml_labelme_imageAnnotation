@@ -514,9 +514,9 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             icon='approximate', tip='toggle Ai Approximate',
             checkable=True, enabled=True)
         usePredictionAsAnnotation = action(
-            u'预测轮廓转化为标注',
+            u'轮廓转化为标注',
             self.transPrediction2Annotation,
-            icon='apply', tip='apply Ai Prediction',
+            icon='apply', tip='将AI生成的预测轮廓转化为标注的多边形',
             checkable=False, enabled=False)
 
         zoom = QtWidgets.QWidgetAction(self)
@@ -647,10 +647,16 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             action('&Move here', self.moveShape)))
 
         self.tools = self.toolbar('Tools')
-        self.actions.tool = (
-            open_, opendir, openNextImg, openPrevImg, save,
-            None, createMode, copy, delete, editMode, undo, None,
-            zoomIn, zoom, zoomOut, fitWindow, fitWidth)
+        if self._config['ai_config']['available']:
+            self.actions.tool = (
+                open_, opendir, openNextImg, openPrevImg, save,
+                None, createMode, copy, delete, editMode, undo, None,
+                zoomIn, zoom, zoomOut, fitWindow, fitWidth, None, usePredictionAsAnnotation)
+        else:
+            self.actions.tool = (
+                open_, opendir, openNextImg, openPrevImg, save,
+                None, createMode, copy, delete, editMode, undo, None,
+                zoomIn, zoom, zoomOut, fitWindow, fitWidth)
 
         self.statusBar().showMessage('%s started.' % __appname__)
         self.statusBar().show()
@@ -1200,9 +1206,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.reloadCurrentImg()
 
     def transPrediction2Annotation(self):
-        self.canvas.transferShape2Annotation()
-        self.setDirty()
-        self.repaint()
+        count = self.canvas.transferShape2Annotation()
+        if count:
+            self.setDirty()
+            self.reloadCurrentImg()
 
     def hidePolygonVertexes(self):
         Shape.show_vertexes = not Shape.show_vertexes

@@ -200,7 +200,6 @@ class Shape(object):
             text = self.getAbbreviationInLabel()
             if self.is_generated_by_ai:
                 text += "(AI)"
-                print("text: ", text)
             center_x = re_ponit[0] - painter.fontMetrics().width(text) / 2
             center_y = re_ponit[1] + painter.fontMetrics().height() / 2
 
