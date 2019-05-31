@@ -83,20 +83,6 @@ def fmtShortcut(text):
     mod, key = text.split('+', 1)
     return '<b>%s</b>+<b>%s</b>' % (mod, key)
 
-def compute_polygon_area(points):
-    """
-    计算任意多边形的面积，顶点按照顺时针或者逆时针方向排列
-    :param points: all points in polygon
-    :return: area
-    """
-    area = 0.0
-    if points and isinstance(points, list):
-        point_num = len(points)
-        if point_num < 3:
-            return area
-        for i in range(point_num):
-            area += points[i][0]*points[(i+1)%point_num] - points[i][1]*points[(i+1)%point_num][0]
-    return area
 
 class MultiColor:
     def __init__(self):
