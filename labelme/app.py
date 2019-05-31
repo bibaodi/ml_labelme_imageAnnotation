@@ -509,12 +509,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             icon='Ai', tip='toggle Ai Predictor',
             checkable=True, enabled=True)
         useAiApproximate = action(
-            u'不用轮廓近似功能',
+            u'显示原始轮廓',
             self.toggleAiApproximate,
             icon='approximate', tip='toggle Ai Approximate',
             checkable=True, enabled=True)
         usePredictionAsAnnotation = action(
-            u'采用当前预测作为标注',
+            u'预测轮廓转化为标注',
             self.transPrediction2Annotation,
             icon='apply', tip='apply Ai Prediction',
             checkable=False, enabled=False)
@@ -1190,23 +1190,13 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             self.predictor = ai.PredictImage(model_file=self._config['ai_config']['model_file'],
                                              model_desc_file=self._config['ai_config']['model_desc_file'],
                                              model_image_size=int(self._config['ai_config']['model_image_size']))
-            #QtWidgets.QMessageBox.information(self, u"提示", u"预测功能已经开启, 下一张图片生效",
-            #                                  QtWidgets.QMessageBox.Ok, QtWidgets.QMessageBox.Ok)
         else:
             self.predictor = None
             self.contours = None
-            #QtWidgets.QMessageBox.information(self, u"提示", u"预测功能以及关闭, 下一张图片生效",
-            #                                  QtWidgets.QMessageBox.Ok, QtWidgets.QMessageBox.Ok)
         self.reloadCurrentImg()
 
     def toggleAiApproximate(self):
         self.ai['use_approximate'] = not self.ai['use_approximate']
-        #if self.ai['use_approximate']:
-            #QtWidgets.QMessageBox.information(self, u"提示", u"近似功能已经开启, 下一张图片生效",
-            #                                  QtWidgets.QMessageBox.Ok, QtWidgets.QMessageBox.Ok)
-        #else:
-            #QtWidgets.QMessageBox.information(self, u"提示", u"近似功能已经关闭, 下一张图片生效",
-            #                                  QtWidgets.QMessageBox.Ok, QtWidgets.QMessageBox.Ok)
         self.reloadCurrentImg()
 
     def transPrediction2Annotation(self):
