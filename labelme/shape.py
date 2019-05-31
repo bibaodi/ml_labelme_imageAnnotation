@@ -107,7 +107,7 @@ class Shape(object):
             if self.is_generated_by_ai:
                 pen.setStyle(QtCore.Qt.CustomDashLine)
                 pen.setDashPattern([1, 4])
-                pen.setWidth(max(1, int(round(4.0 / self.scale))))
+                pen.setWidth(max(1, int(round(3.5 / self.scale))))
             else:
                 pen.setStyle(QtCore.Qt.SolidLine)
                 pen.setWidth(max(1, int(round(1.0 / self.scale))))

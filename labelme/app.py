@@ -612,12 +612,13 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                              hideVertexes,
                              multiColorShape, usePredictionAsAnnotation),
         )
+        self.menu_ai = QtWidgets.QMenu(u'AI')
 
         self.menus = struct(
             file=self.menu(u'文件'),
             edit=self.menu(u'编辑'),
             view=self.menu(u'查看'),
-            menu_ai=self.menu(u"AI"),
+            menu_ai=self.menu_ai,
             help=self.menu(u'帮助'),
             recentFiles=QtWidgets.QMenu(u'打开 最近'),
             labelList=labelMenu,
@@ -707,14 +708,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.zoomWidget.valueChanged.connect(self.paintCanvas)
 
         self.populateModeActions()
-        if not self._config['ai_config']['available']:
-            print(self._config['ai_config']['available'], type(self._config['ai_config']['available']))
-            self.menuBar().removeMenu(self.menus.menu_ai)
-        # self.firstStart = True
-        # if self.firstStart:
-        #    QWhatsThis.enterWhatsThisMode()
-
-    # Support Functions
+        if self._config['ai_config']['available']:
+            self.menuBar().addMenu(self.menus.menu_ai)
 
     def noShapes(self):
         return not self.labelList.itemsToShapes
