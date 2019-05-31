@@ -504,12 +504,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                        tip='change show or hide menu')
 
         useAiPredictor = action(
-            u'开(关)AI预测功能',
+            u'AI预测功能',
             self.toggleAiPredictor,
             icon='Ai', tip='toggle Ai Predictor',
             checkable=True, enabled=True)
         useAiApproximate = action(
-            u'开(关)轮廓近似功能',
+            u'不用轮廓近似功能',
             self.toggleAiApproximate,
             icon='approximate', tip='toggle Ai Approximate',
             checkable=True, enabled=True)
@@ -1010,7 +1010,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                         if s.fill_color != self.fillColor else None,
                         points=[(p.x(), p.y()) for p in s.points])
 
-        shapes = [format_shape(shape) for shape in self.labelList.shapes]
+        shapes = [format_shape(shape) for shape in self.labelList.shapes if not shape.is_generated_by_ai]
         try:
             imagePath = os.path.relpath(
                 self.imagePath, os.path.dirname(filename))
@@ -1193,22 +1193,24 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             self.predictor = ai.PredictImage(model_file=self._config['ai_config']['model_file'],
                                              model_desc_file=self._config['ai_config']['model_desc_file'],
                                              model_image_size=int(self._config['ai_config']['model_image_size']))
-
-            QtWidgets.QMessageBox.information(self, u"提示", u"预测功能已经开启, 下一张图片生效",
-                                              QtWidgets.QMessageBox.Ok, QtWidgets.QMessageBox.Ok)
+            #QtWidgets.QMessageBox.information(self, u"提示", u"预测功能已经开启, 下一张图片生效",
+            #                                  QtWidgets.QMessageBox.Ok, QtWidgets.QMessageBox.Ok)
         else:
             self.predictor = None
-            QtWidgets.QMessageBox.information(self, u"提示", u"预测功能以及关闭, 下一张图片生效",
-                                              QtWidgets.QMessageBox.Ok, QtWidgets.QMessageBox.Ok)
+            self.contours = None
+            #QtWidgets.QMessageBox.information(self, u"提示", u"预测功能以及关闭, 下一张图片生效",
+            #                                  QtWidgets.QMessageBox.Ok, QtWidgets.QMessageBox.Ok)
+        self.reloadCurrentImg()
 
     def toggleAiApproximate(self):
         self.ai['use_approximate'] = not self.ai['use_approximate']
-        if self.ai['use_approximate']:
-            QtWidgets.QMessageBox.information(self, u"提示", u"近似功能已经开启, 下一张图片生效",
-                                              QtWidgets.QMessageBox.Ok, QtWidgets.QMessageBox.Ok)
-        else:
-            QtWidgets.QMessageBox.information(self, u"提示", u"近似功能已经关闭, 下一张图片生效",
-                                              QtWidgets.QMessageBox.Ok, QtWidgets.QMessageBox.Ok)
+        #if self.ai['use_approximate']:
+            #QtWidgets.QMessageBox.information(self, u"提示", u"近似功能已经开启, 下一张图片生效",
+            #                                  QtWidgets.QMessageBox.Ok, QtWidgets.QMessageBox.Ok)
+        #else:
+            #QtWidgets.QMessageBox.information(self, u"提示", u"近似功能已经关闭, 下一张图片生效",
+            #                                  QtWidgets.QMessageBox.Ok, QtWidgets.QMessageBox.Ok)
+        self.reloadCurrentImg()
 
     def transPrediction2Annotation(self):
         self.canvas.transferShape2Annotation()
@@ -1437,7 +1439,6 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         if filename:
             self.loadFile(filename)
 
-
     def openNextImg(self, _value=False, load=True):
         if not self.mayContinue():
             return
@@ -1453,6 +1454,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.filename = filename
 
         if self.filename and load:
+            self.loadFile(self.filename)
+
+    def reloadCurrentImg(self):
+        if not self.mayContinue():
+            return
+        if self.filename:
             self.loadFile(self.filename)
 
     def openFile(self, _value=False):
