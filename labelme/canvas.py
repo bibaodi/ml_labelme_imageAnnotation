@@ -2,6 +2,7 @@ from qtpy import QT_VERSION
 from qtpy import QtCore
 from qtpy import QtGui
 from qtpy import QtWidgets
+from shapely import geometry
 
 QT5 = QT_VERSION[0] == '5'
 
@@ -680,8 +681,28 @@ class Canvas(QtWidgets.QWidget):
         self.repaint()
 
     def transferShape2Annotation(self):
+        count = 0
+        shapes_copy = self.shapes.copy()
         for shape in self.shapes:
-            shape.is_generated_by_ai = False
+            for shape_copy in shapes_copy:
+                if shape == shape_copy or shape.label != shape_copy.label:
+                    continue
+                a = [(p.x(), p.y()) for p in shape.points]
+                b = [(p.x(), p.y()) for p in shape_copy.points]
+                sa = geometry.Polygon(a)
+                sb = geometry.Polygon(b)
+                intersection = sa.intersection(sb)
+                area_min = min(sa.area, sb.area)
+                if intersection.area/area_min >= 0.5:
+                    choose = QtWidgets.QMessageBox.warning(None, u"警告", f"'{shape.label}'与原始标注重叠大于50%\n是否继续?",
+                                                  QtWidgets.QMessageBox.Yes|QtWidgets.QMessageBox.No,
+                                                  QtWidgets.QMessageBox.No)
+                    if QtWidgets.QMessageBox.No == choose:
+                        return count
+            if shape.is_generated_by_ai:
+                count += 1
+                shape.is_generated_by_ai = False
+        return count
 
     def setShapeVisible(self, shape, value):
         self.visible[shape] = value
