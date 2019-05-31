@@ -55,6 +55,7 @@ shortcuts:
   shortcut_9: 9
 
 ai_config:
+  available: false
   epsilon: 0.01
   model_desc_file: "F:/tmpdata/model2019/models5.0/plaq_v5.0_total.xml"
   model_file: "F:/tmpdata/model2019/models5.0/linknet_Plaque.V5.0.total.aug_0509_96.pb"

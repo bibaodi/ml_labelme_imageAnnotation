@@ -617,6 +617,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             file=self.menu(u'文件'),
             edit=self.menu(u'编辑'),
             view=self.menu(u'查看'),
+            menu_ai=self.menu(u"AI"),
             help=self.menu(u'帮助'),
             recentFiles=QtWidgets.QMenu(u'打开 最近'),
             labelList=labelMenu,
@@ -626,7 +627,6 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                                      save, saveAs, close, None, quit))
         addActions(self.menus.help, (help, modifyShowHide))
         addActions(self.menus.view, (
-            useAiPredictor, useAiApproximate, usePredictionAsAnnotation, None,
             labels, None,
             hideVertexes, multiColorShape, None,
             zoomIn, zoomOut, zoomOrg, None,
@@ -636,7 +636,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             hideAll, showAll, hideOneType, showOneType, hideOneType1, showOneType1, hideOneType2, showOneType2, None,
             hotkeys[0], hotkeys[1], hotkeys[2], hotkeys[3], hotkeys[4], hotkeys[5], hotkeys[6], hotkeys[7], hotkeys[8],
             hotkeys[9], None))
-
+        addActions(self.menus.menu_ai, (useAiPredictor, useAiApproximate, usePredictionAsAnnotation, None))
         self.menus.file.aboutToShow.connect(self.updateFileMenu)
 
         # Custom context menu for the canvas widget:
@@ -707,7 +707,9 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.zoomWidget.valueChanged.connect(self.paintCanvas)
 
         self.populateModeActions()
-
+        if not self._config['ai_config']['available']:
+            print(self._config['ai_config']['available'], type(self._config['ai_config']['available']))
+            self.menuBar().removeMenu(self.menus.menu_ai)
         # self.firstStart = True
         # if self.firstStart:
         #    QWhatsThis.enterWhatsThisMode()

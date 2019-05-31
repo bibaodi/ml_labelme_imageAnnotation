@@ -105,11 +105,12 @@ class Shape(object):
                 color = self.multicolor.get_color(self.label)
             pen = QtGui.QPen(color)
             if self.is_generated_by_ai:
-                pen.setStyle(QtCore.Qt.DashLine)
-                pen.setWidth(max(1, int(round(1.0 / self.scale))))
+                pen.setStyle(QtCore.Qt.CustomDashLine)
+                pen.setDashPattern([1, 4])
+                pen.setWidth(max(1, int(round(4.0 / self.scale))))
             else:
                 pen.setStyle(QtCore.Qt.SolidLine)
-                pen.setWidth(max(1, int(round(2.0 / self.scale))))
+                pen.setWidth(max(1, int(round(1.0 / self.scale))))
 
             # Try using integer sizes for smoother drawing(?)
 
