@@ -37,6 +37,7 @@ from labelme.shape import DEFAULT_LINE_COLOR
 from labelme.shape import Shape
 from labelme.toolBar import ToolBar
 from labelme.zoomWidget import ZoomWidget
+from labelme import ai
 
 # FIXME
 # - [medium] Set max zoom value to something big enough for FitWidth/Window
@@ -263,6 +264,14 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             config = get_config()
         self._config = config
         self.multicolor = MultiColor()
+        self.ai = {"use_predictor": False, "use_approximate": True}
+        self.contours = None
+        if self.ai['use_predictor']:
+            self.predictor = ai.PredictImage(model_file=self._config['ai_config']['model_file'],
+                                             model_desc_file=self._config['ai_config']['model_desc_file'],
+                                             model_image_size=96)
+        else:
+            self.predictor = None
 
         Shape.multi_color_object = self.multicolor
         Shape.label_text_on_polygon = self._config['labeltext_on_polygon']
@@ -456,7 +465,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             u'显示标签名称',
             self.toggleTextOnPolygons,
             icon='text-on-polygon', tip='toggle Text On Polygons',
-            checkable=True, enabled=False)
+            checkable=True, enabled=True)
 
         changePolygonLine2Wide = action(
             u'边界审查',
@@ -493,6 +502,22 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
         modifyShowHide = action(u'修改显示(隐藏)功能', self.modifyShowHide, None, 'edit',
                        tip='change show or hide menu')
+
+        useAiPredictor = action(
+            u'AI预测功能',
+            self.toggleAiPredictor,
+            icon='Ai', tip='toggle Ai Predictor',
+            checkable=True, enabled=True)
+        useAiApproximate = action(
+            u'显示原始轮廓',
+            self.toggleAiApproximate,
+            icon='approximate', tip='toggle Ai Approximate',
+            checkable=True, enabled=True)
+        usePredictionAsAnnotation = action(
+            u'轮廓转化为标注',
+            self.transPrediction2Annotation,
+            icon='apply', tip='将AI生成的预测轮廓转化为标注的多边形',
+            checkable=False, enabled=False)
 
         zoom = QtWidgets.QWidgetAction(self)
         zoom.setDefaultWidget(self.zoomWidget)
@@ -585,13 +610,15 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                              showLabelTextOnPolygons, hotkeys[0], hotkeys[1], hotkeys[2], hotkeys[3],hotkeys[4], hotkeys[5], hotkeys[6], hotkeys[7], hotkeys[8], hotkeys[9],
                              changePolygonLine2Wide,
                              hideVertexes,
-                             multiColorShape),
+                             multiColorShape, usePredictionAsAnnotation),
         )
+        self.menu_ai = QtWidgets.QMenu(u'AI')
 
         self.menus = struct(
             file=self.menu(u'文件'),
             edit=self.menu(u'编辑'),
             view=self.menu(u'查看'),
+            menu_ai=self.menu_ai,
             help=self.menu(u'帮助'),
             recentFiles=QtWidgets.QMenu(u'打开 最近'),
             labelList=labelMenu,
@@ -610,7 +637,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             hideAll, showAll, hideOneType, showOneType, hideOneType1, showOneType1, hideOneType2, showOneType2, None,
             hotkeys[0], hotkeys[1], hotkeys[2], hotkeys[3], hotkeys[4], hotkeys[5], hotkeys[6], hotkeys[7], hotkeys[8],
             hotkeys[9], None))
-
+        addActions(self.menus.menu_ai, (useAiPredictor, useAiApproximate, usePredictionAsAnnotation, None))
         self.menus.file.aboutToShow.connect(self.updateFileMenu)
 
         # Custom context menu for the canvas widget:
@@ -620,10 +647,16 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             action('&Move here', self.moveShape)))
 
         self.tools = self.toolbar('Tools')
-        self.actions.tool = (
-            open_, opendir, openNextImg, openPrevImg, save,
-            None, createMode, copy, delete, editMode, undo, None,
-            zoomIn, zoom, zoomOut, fitWindow, fitWidth)
+        if self._config['ai_config']['available']:
+            self.actions.tool = (
+                open_, opendir, openNextImg, openPrevImg, save,
+                None, createMode, copy, delete, editMode, undo, None,
+                zoomIn, zoom, zoomOut, fitWindow, fitWidth, None, usePredictionAsAnnotation)
+        else:
+            self.actions.tool = (
+                open_, opendir, openNextImg, openPrevImg, save,
+                None, createMode, copy, delete, editMode, undo, None,
+                zoomIn, zoom, zoomOut, fitWindow, fitWidth)
 
         self.statusBar().showMessage('%s started.' % __appname__)
         self.statusBar().show()
@@ -681,12 +714,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.zoomWidget.valueChanged.connect(self.paintCanvas)
 
         self.populateModeActions()
-
-        # self.firstStart = True
-        # if self.firstStart:
-        #    QWhatsThis.enterWhatsThisMode()
-
-    # Support Functions
+        if self._config['ai_config']['available']:
+            self.menuBar().addMenu(self.menus.menu_ai)
 
     def noShapes(self):
         return not self.labelList.itemsToShapes
@@ -940,6 +969,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
     def loadShapes(self, shapes):
         for shape in shapes:
+            #print("AI.shape:", shape.label, shape.points)
             self.addLabel(shape)
         for item, shape in self.labelList.itemsToShapes:
             item.setCheckState(Qt.Checked if Shape.show_all_polygon else Qt.Unchecked)
@@ -961,6 +991,15 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 shape.line_color = QtGui.QColor(*line_color)
             if fill_color:
                 shape.fill_color = QtGui.QColor(*fill_color)
+        if isinstance(self.contours, dict):
+            for label in self.contours:
+                for contour in self.contours[label]:
+                    shape = Shape(label=label, multi_color=self.multicolor)
+                    shape.is_generated_by_ai = True
+                    for point in contour:
+                        shape.addPoint(QtCore.QPointF(point[0][0], point[0][1]))
+                    shape.close()
+                    s.append(shape)
         self.loadShapes(s)
 
     def saveLabels(self, filename):
@@ -974,7 +1013,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                         if s.fill_color != self.fillColor else None,
                         points=[(p.x(), p.y()) for p in s.points])
 
-        shapes = [format_shape(shape) for shape in self.labelList.shapes]
+        shapes = [format_shape(shape) for shape in self.labelList.shapes if not shape.is_generated_by_ai]
         try:
             imagePath = os.path.relpath(
                 self.imagePath, os.path.dirname(filename))
@@ -1151,6 +1190,27 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         Shape.show_wide_line = not Shape.show_wide_line
         self.repaint()
 
+    def toggleAiPredictor(self):
+        self.ai['use_predictor'] = not self.ai['use_predictor']
+        if self.ai['use_predictor']:
+            self.predictor = ai.PredictImage(model_file=self._config['ai_config']['model_file'],
+                                             model_desc_file=self._config['ai_config']['model_desc_file'],
+                                             model_image_size=int(self._config['ai_config']['model_image_size']))
+        else:
+            self.predictor = None
+            self.contours = None
+        self.reloadCurrentImg()
+
+    def toggleAiApproximate(self):
+        self.ai['use_approximate'] = not self.ai['use_approximate']
+        self.reloadCurrentImg()
+
+    def transPrediction2Annotation(self):
+        count = self.canvas.transferShape2Annotation()
+        if count:
+            self.setDirty()
+            self.reloadCurrentImg()
+
     def hidePolygonVertexes(self):
         Shape.show_vertexes = not Shape.show_vertexes
         self.repaint()
@@ -1232,6 +1292,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 LabelFile.isLabelFile(label_file):
             try:
                 self.labelFile = LabelFile(label_file)
+                #for i in self.labelFile.shapes:
+                    #print("labelFile:", type(i), type(i[1]), i)
                 # FIXME: PyQt4 installed via Anaconda fails to load JPEG
                 # and JSON encoded images.
                 # https://github.com/ContinuumIO/anaconda-issues/issues/131
@@ -1263,6 +1325,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 self.imagePath = filename
             self.labelFile = None
         image = QtGui.QImage.fromData(self.imageData)
+        if self.predictor:
+            epsilon = float(self._config['ai_config']['epsilon']) if self.ai['use_approximate'] else 0
+            self.contours = self.predictor.process_predict(self.imageData, epsilon)
+
         if image.isNull():
             formats = ['*.{}'.format(fmt.data().decode())
                        for fmt in QtGui.QImageReader.supportedImageFormats()]
@@ -1278,6 +1344,18 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.canvas.loadPixmap(QtGui.QPixmap.fromImage(image))
         if self.labelFile:
             self.loadLabels(self.labelFile.shapes)
+        elif self.contours and isinstance(self.contours, dict):
+            s = []
+            for label in self.contours:
+                for contour in self.contours[label]:
+                    #shape = Shape(label='AI:' + label, multi_color=self.multicolor)
+                    shape = Shape(label=label, multi_color=self.multicolor)
+                    shape.is_generated_by_ai = True
+                    for point in contour:
+                        shape.addPoint(QtCore.QPointF(point[0][0], point[0][1]))
+                    shape.close()
+                    s.append(shape)
+            self.loadShapes(s)
         self.setClean()
         self.canvas.setEnabled(True)
         self.adjustScale(initial=True)
@@ -1355,7 +1433,6 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         if filename:
             self.loadFile(filename)
 
-
     def openNextImg(self, _value=False, load=True):
         if not self.mayContinue():
             return
@@ -1371,6 +1448,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.filename = filename
 
         if self.filename and load:
+            self.loadFile(self.filename)
+
+    def reloadCurrentImg(self):
+        if not self.mayContinue():
+            return
+        if self.filename:
             self.loadFile(self.filename)
 
     def openFile(self, _value=False):

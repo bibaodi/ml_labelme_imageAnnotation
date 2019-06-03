@@ -2,6 +2,7 @@ from qtpy import QT_VERSION
 from qtpy import QtCore
 from qtpy import QtGui
 from qtpy import QtWidgets
+from shapely import geometry
 
 QT5 = QT_VERSION[0] == '5'
 
@@ -183,6 +184,8 @@ class Canvas(QtWidgets.QWidget):
         for shape in reversed([s for s in self.shapes if self.isVisible(s)]):
             # Look for a nearby vertex to highlight. If that fails,
             # check if we happen to be inside a shape.
+            if shape.is_generated_by_ai:
+                continue
             index = shape.nearestVertex(pos, self.epsilon)
             if index is not None:
                 if self.selectedVertex():
@@ -343,6 +346,8 @@ class Canvas(QtWidgets.QWidget):
             shape.highlightVertex(index, shape.MOVE_VERTEX)
             return
         for shape in reversed(self.shapes):
+            if shape.is_generated_by_ai:
+                continue
             if self.isVisible(shape) and shape.containsPoint(point):
                 shape.selected = True
                 self.selectedShape = shape
@@ -479,7 +484,18 @@ class Canvas(QtWidgets.QWidget):
 
         p.drawPixmap(0, 0, self.pixmap)
         Shape.scale = self.scale
+        ai_generate_shapes = []
+        human_generate_shapes = []
         for shape in self.shapes:
+            if shape.is_generated_by_ai:
+                ai_generate_shapes.append(shape)
+            else:
+                human_generate_shapes.append(shape)
+        for i in range(len(self.shapes)):
+            if i < len(ai_generate_shapes):
+                shape = ai_generate_shapes[i]
+            else:
+                shape = human_generate_shapes[i-len(ai_generate_shapes)]
             if (shape.selected or not self._hideBackround) and \
                     self.isVisible(shape):
                 shape.fill = shape.selected or shape == self.hShape
@@ -663,6 +679,41 @@ class Canvas(QtWidgets.QWidget):
         self.storeShapes()
         self.current = None
         self.repaint()
+
+    def getIntersectionOfShapes(self, shapes):
+        intersection_shapes = {}
+        shapes_copy = shapes.copy()
+        for shape in shapes:
+            if not shape.is_generated_by_ai:
+                continue
+            for shape_copy in shapes_copy:
+                if shape == shape_copy or shape.label != shape_copy.label or shape_copy.is_generated_by_ai:
+                    continue
+                sa = geometry.Polygon([(p.x(), p.y()) for p in shape.points])
+                sb = geometry.Polygon([(p.x(), p.y()) for p in shape_copy.points])
+                intersection = sa.intersection(sb)
+                if intersection.area/min(sa.area, sb.area) >= 0.5:
+                    if shape.label in intersection_shapes:
+                        intersection_shapes[shape.label] += 1
+                    else:
+                        intersection_shapes[shape.label] = 1
+        return intersection_shapes
+
+    def transferShape2Annotation(self):
+        count = 0
+        intersection_shapes = self.getIntersectionOfShapes(self.shapes)
+        if len(intersection_shapes):
+            msg = ''
+            for item in intersection_shapes.items():
+                msg += f"存在{item[1]}个标注'{item[0]}'\n"
+            choose = QtWidgets.QMessageBox.warning(None, u"警告", f"{msg}与原始标注重叠大于50%\n是否继续?", QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+            if QtWidgets.QMessageBox.No == choose:
+                return count
+        for shape in self.shapes:
+            if shape.is_generated_by_ai:
+                count += 1
+                shape.is_generated_by_ai = False
+        return count
 
     def setShapeVisible(self, shape, value):
         self.visible[shape] = value
