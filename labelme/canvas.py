@@ -680,25 +680,36 @@ class Canvas(QtWidgets.QWidget):
         self.current = None
         self.repaint()
 
+    def getIntersectionOfShapes(self, shapes):
+        intersection_shapes = {}
+        shapes_copy = shapes.copy()
+        for shape in shapes:
+            if not shape.is_generated_by_ai:
+                continue
+            for shape_copy in shapes_copy:
+                if shape == shape_copy or shape.label != shape_copy.label or shape_copy.is_generated_by_ai:
+                    continue
+                sa = geometry.Polygon([(p.x(), p.y()) for p in shape.points])
+                sb = geometry.Polygon([(p.x(), p.y()) for p in shape_copy.points])
+                intersection = sa.intersection(sb)
+                if intersection.area/min(sa.area, sb.area) >= 0.5:
+                    if shape.label in intersection_shapes:
+                        intersection_shapes[shape.label] += 1
+                    else:
+                        intersection_shapes[shape.label] = 1
+        return intersection_shapes
+
     def transferShape2Annotation(self):
         count = 0
-        shapes_copy = self.shapes.copy()
+        intersection_shapes = self.getIntersectionOfShapes(self.shapes)
+        if len(intersection_shapes):
+            msg = ''
+            for item in intersection_shapes.items():
+                msg += f"存在{item[1]}个标注'{item[0]}'\n"
+            choose = QtWidgets.QMessageBox.warning(None, u"警告", f"{msg}与原始标注重叠大于50%\n是否继续?", QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+            if QtWidgets.QMessageBox.No == choose:
+                return count
         for shape in self.shapes:
-            for shape_copy in shapes_copy:
-                if shape == shape_copy or shape.label != shape_copy.label:
-                    continue
-                a = [(p.x(), p.y()) for p in shape.points]
-                b = [(p.x(), p.y()) for p in shape_copy.points]
-                sa = geometry.Polygon(a)
-                sb = geometry.Polygon(b)
-                intersection = sa.intersection(sb)
-                area_min = min(sa.area, sb.area)
-                if intersection.area/area_min >= 0.5:
-                    choose = QtWidgets.QMessageBox.warning(None, u"警告", f"'{shape.label}'与原始标注重叠大于50%\n是否继续?",
-                                                  QtWidgets.QMessageBox.Yes|QtWidgets.QMessageBox.No,
-                                                  QtWidgets.QMessageBox.No)
-                    if QtWidgets.QMessageBox.No == choose:
-                        return count
             if shape.is_generated_by_ai:
                 count += 1
                 shape.is_generated_by_ai = False
