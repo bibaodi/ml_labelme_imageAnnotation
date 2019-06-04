@@ -171,6 +171,9 @@ pip install pyinstaller
 pyinstaller labelme.osx.spec
 dist/labelme --version
 ```
+## Shapely问题处理
+    1. 当打包遇到Shapely安装失败的时候可以用whl进行本地安装
+    2. 打包遇到Shapely的依赖geos_c.dll geos.dll缺失的时候, 可以直接将这两个文件复制到指定目录解决问题
 
 
 ## Acknowledgement
