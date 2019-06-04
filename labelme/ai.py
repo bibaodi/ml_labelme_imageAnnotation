@@ -10,6 +10,7 @@ import tensorflow as tf
 import numpy as np
 import copy
 from labelme import logger
+from labelme import lib
 log = logger
 
 
@@ -263,12 +264,27 @@ def prune_components(img, min_area_per=0.002, deep_prune=True):
 
     return masks
 
+
 def get_labels_from_mask(masks):
     """
     Get binary labels from input segmentation masks.
     Masks must be 0's and 1's only
     """
     return np.array(np.sum(masks, axis=(0, 1, 2)) > 0, dtype=np.uint8)
+
+
+def get_model_files_path(model_files):
+    """
+    将配置文件中的模型参数转化为绝对路径. 默认为放置到models文件夹中
+    :param model_files: list类型, 包含两个字符串用于指定模型文件的名字
+    :return: model_files: list类型, 变成绝对路径后的文件路径
+    """
+    valid_str = lambda x: (True if x and isinstance(x, str) else False)
+    abs_exist_path = lambda x: True if os.path.isabs(x) and os.path.isfile(x) else False
+    model_path = os.path.join(os.path.dirname(lib.here), "models")
+    for i, x in enumerate(model_files):
+        model_files[i] = x if valid_str(x) and abs_exist_path(x) else os.path.join(model_path, x)
+    return model_files
 
 
 class ImagePostProcess(object):
@@ -365,10 +381,13 @@ class PredictImage(object):
         valid_path = lambda x: (True if x and isinstance(x, str) and os.path.isfile(x) else False)
         self.model_file = model_file if valid_path(model_file) else None
         self.model_desc_file = model_desc_file if valid_path(model_desc_file) else None
-        self.model_image_size = model_image_size
+        self.model_image_size = model_image_size if isinstance(model_image_size, int) and model_image_size > 0 else None
         self.contours = None
         self.runner = None
-        self.init_model()
+        if self.model_file and self.model_image_size:
+            self.init_model()
+        else:
+            log.error(f"model file:'{model_file}' is not available!")
 
     def init_model(self):
         runner = SegmentationRunner()
@@ -377,6 +396,9 @@ class PredictImage(object):
         self.runner = runner
 
     def process_predict(self, image_data, epsilon=0.01):
+        if not self.runner:
+            log.error(f"runner is not available")
+            return None
         t0 = time.perf_counter()
         pre = ImagePreProcess(image_data, model_image_size=self.model_image_size)
         delta = time.perf_counter() - t0
@@ -394,3 +416,7 @@ class PredictImage(object):
         delta = time.perf_counter() - t0
         log.debug(f"+++++++++++++++++++++++++++++ post cost: {delta}")
         return contours
+
+
+
+
