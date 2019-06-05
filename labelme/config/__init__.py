@@ -29,7 +29,7 @@ def update_dict(target_dict, new_dict, validate_item=None):
 def get_default_config():
     config_file = osp.join(here, 'default_config.yaml')
     with open(config_file) as f:
-        config = yaml.load(f)
+        config = yaml.load(f, Loader=yaml.SafeLoader)
     return config
 
 
@@ -64,7 +64,7 @@ def get_config(config_from_args=None, config_file=None):
         config_file = default_config_file
     if osp.exists(config_file):
         with open(config_file) as f:
-            user_config = yaml.load(f) or {}
+            user_config = yaml.load(f, Loader=yaml.SafeLoader) or {}
         update_dict(config, user_config, validate_item=validate_config_item)
 
     # 3. command line argument

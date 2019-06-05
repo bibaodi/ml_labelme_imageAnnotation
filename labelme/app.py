@@ -86,7 +86,7 @@ class EscapableQListWidget(QtWidgets.QListWidget):
         if __args[0] and __args[0] not in self._labels:
             self._labels.append(__args[0])
         else:
-            logger.warning("{0} already exists!".format(__args[0]))
+            logger.debug("{0} already exists!".format(__args[0]))
             return
         count = self.count()
         combine = lib.HotKeys.combineLabelStr(((count + 1) % 10), __args[0])
@@ -267,9 +267,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.ai = {"use_predictor": False, "use_approximate": True}
         self.contours = None
         if self.ai['use_predictor']:
-            self.predictor = ai.PredictImage(model_file=self._config['ai_config']['model_file'],
-                                             model_desc_file=self._config['ai_config']['model_desc_file'],
-                                             model_image_size=96)
+            model_files = ai.get_model_files_path([self._config['ai_config']['model_file'],
+                                                   self._config['ai_config']['model_desc_file']])
+            logger.info(f"ai: files:{model_files}")
+            self.predictor = ai.PredictImage(model_file=model_files[0],
+                                             model_desc_file=model_files[1],
+                                             model_image_size=self._config['ai_config']['model_image_size'])
         else:
             self.predictor = None
 
@@ -1193,8 +1196,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
     def toggleAiPredictor(self):
         self.ai['use_predictor'] = not self.ai['use_predictor']
         if self.ai['use_predictor']:
-            self.predictor = ai.PredictImage(model_file=self._config['ai_config']['model_file'],
-                                             model_desc_file=self._config['ai_config']['model_desc_file'],
+            model_files = ai.get_model_files_path([self._config['ai_config']['model_file'],
+                                                   self._config['ai_config']['model_desc_file']])
+            logger.info(f"ai: files:{model_files}")
+            self.predictor = ai.PredictImage(model_file=model_files[0], model_desc_file=model_files[1],
                                              model_image_size=int(self._config['ai_config']['model_image_size']))
         else:
             self.predictor = None
