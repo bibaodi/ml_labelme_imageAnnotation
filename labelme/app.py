@@ -37,7 +37,12 @@ from labelme.shape import DEFAULT_LINE_COLOR
 from labelme.shape import Shape
 from labelme.toolBar import ToolBar
 from labelme.zoomWidget import ZoomWidget
-from labelme import ai
+import platform
+arch = platform.architecture()[0]
+if "32bit" == arch:
+    ai = None
+else:
+    from labelme import ai
 
 # FIXME
 # - [medium] Set max zoom value to something big enough for FitWidth/Window
@@ -266,7 +271,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.multicolor = MultiColor()
         self.ai = {"use_predictor": False, "use_approximate": True}
         self.contours = None
-        if self.ai['use_predictor']:
+        if self.ai['use_predictor'] and ai:
             model_files = ai.get_model_files_path([self._config['ai_config']['model_file'],
                                                    self._config['ai_config']['model_desc_file']])
             logger.info(f"ai: files:{model_files}")
@@ -717,7 +722,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.zoomWidget.valueChanged.connect(self.paintCanvas)
 
         self.populateModeActions()
-        if self._config['ai_config']['available']:
+        if self._config['ai_config']['available'] and ai:
             self.menuBar().addMenu(self.menus.menu_ai)
 
     def noShapes(self):
@@ -1195,7 +1200,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
     def toggleAiPredictor(self):
         self.ai['use_predictor'] = not self.ai['use_predictor']
-        if self.ai['use_predictor']:
+        if self.ai['use_predictor'] and ai:
             model_files = ai.get_model_files_path([self._config['ai_config']['model_file'],
                                                    self._config['ai_config']['model_desc_file']])
             logger.info(f"ai: files:{model_files}")
