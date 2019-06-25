@@ -346,11 +346,12 @@ class ImagePostProcess(object):
         return np.dstack([resize(masks[..., ii][..., None], size=size, interpolation=interpolation)
                           for ii in range(masks.shape[-1])])
 
-    def transfer_mask2contour(self, masks, labels, epsilon:float):
+    def transfer_mask2contour(self, masks, labels, horizontal_displacement, epsilon: float):
         """ Get contours from masks
         Args:
             masks (ndarray): Single image's masks array
             labels (list): the list of labeles, order must equivalent to the model's output
+            horizontal_displacement(float): the black edge in horizontal side
             epsilon: Parameter specifying the approximation accuracy.
         Returns:
             dict: The dict is all labels and contours, each label contain a list to contours
@@ -365,10 +366,10 @@ class ImagePostProcess(object):
                 if epsilon > 0:
                     eps = epsilon * cv2.arcLength(contour, True)
                     approx = cv2.approxPolyDP(contour, eps, True)
-                    approx[:, :, 0] += math.ceil((1712-964)/2)
+                    approx[:, :, 0] += math.ceil(horizontal_displacement)
                     d[label].append(approx)
                 else:
-                    contour[:, :, 0] += math.ceil((1712-964)/2)
+                    approx[:, :, 0] += math.ceil(horizontal_displacement)
                     d[label].append(contour)
         for key in d:
             log.info(f"contours: {key}:{len(d[key])}")
@@ -412,7 +413,9 @@ class PredictImage(object):
         y_thre = post.apply_all_thresholds(y)
         y_resized = post.scale_masks(y_thre, pre.croped_size[0])
         labellist = ['颈动脉:CA', '颈静脉:JV', '斑块:Plaque', '_background_']
-        contours = post.transfer_mask2contour(y_resized, labellist, epsilon=epsilon)
+        contours = post.transfer_mask2contour(y_resized, labellist, (pre.origin_size[1] - pre.croped_size[1])/2,
+                                              epsilon=epsilon)
+
         delta = time.perf_counter() - t0
         log.debug(f"+++++++++++++++++++++++++++++ post cost: {delta}")
         return contours
