@@ -44,7 +44,6 @@ class Shape(object):
         str(show_hide_labels[2]): True,
     }
     show_all_polygon = True
-
     show_wide_line = False
     show_vertexes = True
     multi_color_object = None

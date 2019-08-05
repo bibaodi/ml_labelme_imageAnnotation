@@ -420,6 +420,46 @@ class PredictImage(object):
         log.debug(f"+++++++++++++++++++++++++++++ post cost: {delta}")
         return contours
 
+from PyQt5 import QtCore
+import time
+
+def get_doppler_point(contour, Shape, label, multicolor):
+    t0 = time.perf_counter()
+    s = []
+    if 'CA' in label:  # rect
+        rectangle_box2d = cv2.minAreaRect(contour)
+        rectangle = cv2.boxPoints(rectangle_box2d)
+        print("rectangle:", rectangle)
+        sr = Shape(label=label + "rect", multi_color=multicolor)
+        for point in rectangle:
+            sr.addPoint(QtCore.QPointF(point[0], point[1]))
+        sr.close()
+        s.append(sr)
+        if 1:  # center
+            sc = Shape(label=label + "center", multi_color=multicolor)
+            print("rectangle_box2d[0]", rectangle_box2d[0])
+            for delta in range(4):
+                sc.addPoint(QtCore.QPointF(rectangle_box2d[0][0] + delta - 2, rectangle_box2d[0][1] + delta - 2))
+            sc.close()
+            s.append(sc)
+        if 1:  # direct
+            sl = Shape(label=label + "line", multi_color=multicolor)
+            line_temp = cv2.fitLine(contour, cv2.DIST_HUBER, 0, 0.1, 0.01)
+            [vx, vy, cx, cy] = cv2.fitLine(contour, cv2.DIST_L2, 0, 0.01, 0.01)
+            w = 600
+            left = QtCore.QPointF(int(cx - vx * w), int(cy - vy * w))
+            right = QtCore.QPointF(int(cx + vx * w), int(cy + vy * w))
+            print("point", type(left.x), left.x)
+            center = QtCore.QPointF(int(cx - vx * w + 1), int(cy - vy * w + 1))
+            print("line:", left, right, center)
+            sl.addPoint(left)
+            sl.addPoint(center)
+            sl.addPoint(right)
+            sl.close()
+            s.append(sl)
+    delta = time.perf_counter() - t0
+    print("time delta: ", delta)
+    return s
 
 
 

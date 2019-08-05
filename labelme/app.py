@@ -6,7 +6,6 @@ import sys
 import warnings
 import webbrowser
 import json
-import codecs
 
 from qtpy import QT_VERSION
 from qtpy import QtCore
@@ -269,7 +268,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             config = get_config()
         self._config = config
         self.multicolor = MultiColor()
-        self.ai = {"use_predictor": False, "use_approximate": True}
+        self.ai = {"use_predictor": False, "use_approximate": True, "auto_doppler": False}
         self.contours = None
         if self.ai['use_predictor'] and ai:
             model_files = ai.get_model_files_path([self._config['ai_config']['model_file'],
@@ -520,12 +519,18 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             u'显示原始轮廓',
             self.toggleAiApproximate,
             icon='approximate', tip='toggle Ai Approximate',
-            checkable=True, enabled=True)
+            checkable=True, enabled=False)
         usePredictionAsAnnotation = action(
             u'轮廓转化为标注',
             self.transPrediction2Annotation,
             icon='apply', tip='将AI生成的预测轮廓转化为标注的多边形',
             checkable=False, enabled=False)
+        useAiAutoDoppler = action(
+            u'自动多普勒参数计算',
+            self.toggleAiAutoDoppler,
+            icon='apply', tip='根据血管轮廓计算血管中点, 走向以引用多普勒',
+            checkable=False, enabled=False
+        )
 
         zoom = QtWidgets.QWidgetAction(self)
         zoom.setDefaultWidget(self.zoomWidget)
@@ -615,10 +620,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
             onShapesPresent=(saveAs, hideAll, showAll, hideOneType, showOneType,
                              hideOneType1, showOneType1, hideOneType2, showOneType2,
-                             showLabelTextOnPolygons, hotkeys[0], hotkeys[1], hotkeys[2], hotkeys[3],hotkeys[4], hotkeys[5], hotkeys[6], hotkeys[7], hotkeys[8], hotkeys[9],
+                             showLabelTextOnPolygons, hotkeys[0], hotkeys[1], hotkeys[2], hotkeys[3],hotkeys[4],
+                             hotkeys[5], hotkeys[6], hotkeys[7], hotkeys[8], hotkeys[9],
                              changePolygonLine2Wide,
                              hideVertexes,
-                             multiColorShape, usePredictionAsAnnotation),
+                             multiColorShape,
+                             usePredictionAsAnnotation, useAiApproximate, useAiAutoDoppler),
         )
         self.menu_ai = QtWidgets.QMenu(u'AI')
 
@@ -645,7 +652,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             hideAll, showAll, hideOneType, showOneType, hideOneType1, showOneType1, hideOneType2, showOneType2, None,
             hotkeys[0], hotkeys[1], hotkeys[2], hotkeys[3], hotkeys[4], hotkeys[5], hotkeys[6], hotkeys[7], hotkeys[8],
             hotkeys[9], None))
-        addActions(self.menus.menu_ai, (useAiPredictor, useAiApproximate, usePredictionAsAnnotation, None))
+        addActions(self.menus.menu_ai,
+                   (useAiPredictor, useAiApproximate, useAiAutoDoppler, usePredictionAsAnnotation, None))
         self.menus.file.aboutToShow.connect(self.updateFileMenu)
 
         # Custom context menu for the canvas widget:
@@ -1008,6 +1016,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                         shape.addPoint(QtCore.QPointF(point[0][0], point[0][1]))
                     shape.close()
                     s.append(shape)
+                    if self.ai["auto_doppler"]:
+                        s += ai.get_doppler_point(contour, Shape, label, self.multicolor)
         self.loadShapes(s)
 
     def saveLabels(self, filename):
@@ -1169,7 +1179,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 item.setCheckState(Qt.Checked)
 
     def hideOrShow(self, shortcut):
-        logger.info("shortcout is {0}".format(shortcut))
+        logger.info("shortcut is >{0}. {1}".format(shortcut, Shape.show_hide_global_state))
         keystr = lib.HotKeys.hotkeyStr(shortcut)
         string = None
         for i in range(self.uniqLabelList.count()):
@@ -1181,9 +1191,11 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             if lib.isKeywordInString(keyword=[string], string=shape.label):
                 if item.checkState() == Qt.Checked:
                     item.setCheckState(Qt.Unchecked)
+                    Shape.show_hide_global_state[shape.label] = True
                 else:
                     item.setCheckState(Qt.Checked)
-
+                    Shape.show_hide_global_state[shape.label] = False
+        logger.info("shortcut is <{0}. {1}".format(shortcut, Shape.show_hide_global_state))
     def toggleTextOnPolygons(self):
         Shape.label_text_on_polygon = not Shape.label_text_on_polygon
         self.repaint()
@@ -1213,6 +1225,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
     def toggleAiApproximate(self):
         self.ai['use_approximate'] = not self.ai['use_approximate']
+        self.reloadCurrentImg()
+
+    def toggleAiAutoDoppler(self):
+        self.ai['auto_doppler'] = not self.ai['auto_doppler']
         self.reloadCurrentImg()
 
     def transPrediction2Annotation(self):
@@ -1359,12 +1375,14 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             for label in self.contours:
                 for contour in self.contours[label]:
                     #shape = Shape(label='AI:' + label, multi_color=self.multicolor)
-                    shape = Shape(label=label, multi_color=self.multicolor)
+                    shape = Shape(label=label+"-ai", multi_color=self.multicolor)
                     shape.is_generated_by_ai = True
                     for point in contour:
                         shape.addPoint(QtCore.QPointF(point[0][0], point[0][1]))
                     shape.close()
                     s.append(shape)
+                    if self.ai['auto_doppler']:
+                        s += ai.get_doppler_point(contour, Shape, label, self.multicolor)
             self.loadShapes(s)
         self.setClean()
         self.canvas.setEnabled(True)
