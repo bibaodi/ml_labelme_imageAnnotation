@@ -15,7 +15,7 @@ def isKeywordInString(keyword, string):
     if keyword and not isinstance(keyword[0], str):
         return False
     for k in keyword:
-        if k in string:
+        if k == string:
             return True
     return False
 

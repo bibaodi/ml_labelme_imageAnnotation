@@ -7,6 +7,7 @@ import warnings
 import webbrowser
 import json
 import codecs
+import cv2
 
 from qtpy import QT_VERSION
 from qtpy import QtCore
@@ -1169,7 +1170,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 item.setCheckState(Qt.Checked)
 
     def hideOrShow(self, shortcut):
-        logger.info("shortcout is {0}".format(shortcut))
+        logger.info("shortcut is >{0}. {1}".format(shortcut, Shape.show_hide_global_state))
         keystr = lib.HotKeys.hotkeyStr(shortcut)
         string = None
         for i in range(self.uniqLabelList.count()):
@@ -1181,9 +1182,11 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             if lib.isKeywordInString(keyword=[string], string=shape.label):
                 if item.checkState() == Qt.Checked:
                     item.setCheckState(Qt.Unchecked)
+                    Shape.show_hide_global_state[shape.label] = True
                 else:
                     item.setCheckState(Qt.Checked)
-
+                    Shape.show_hide_global_state[shape.label] = False
+        logger.info("shortcut is <{0}. {1}".format(shortcut, Shape.show_hide_global_state))
     def toggleTextOnPolygons(self):
         Shape.label_text_on_polygon = not Shape.label_text_on_polygon
         self.repaint()
@@ -1359,8 +1362,39 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             for label in self.contours:
                 for contour in self.contours[label]:
                     #shape = Shape(label='AI:' + label, multi_color=self.multicolor)
-                    shape = Shape(label=label, multi_color=self.multicolor)
+                    shape = Shape(label=label+"-ai", multi_color=self.multicolor)
                     shape.is_generated_by_ai = True
+                    if 'CA' in shape.label: # rect
+                        rectangle_box2d = cv2.minAreaRect(contour)
+                        rectangle = cv2.boxPoints(rectangle_box2d)
+                        print("rectangle:", rectangle)
+                        sr = Shape(label=label+"rect", multi_color=self.multicolor)
+                        for point in rectangle:
+                            sr.addPoint(QtCore.QPointF(point[0], point[1]))
+                        sr.close()
+                        s.append(sr)
+                        if 1: # center
+                            sc = Shape(label=label + "center", multi_color=self.multicolor)
+                            print("rectangle_box2d[0]", rectangle_box2d[0])
+                            for delta in range(4):
+                                sc.addPoint(QtCore.QPointF(rectangle_box2d[0][0]+delta-2, rectangle_box2d[0][1]+delta-2))
+                            sc.close()
+                            s.append(sc)
+                        if 1: # direct
+                            sl = Shape(label=label + "line", multi_color=self.multicolor)
+                            line_temp = cv2.fitLine(contour, cv2.DIST_HUBER, 0, 0.1, 0.01)
+                            [vx, vy, cx, cy] = cv2.fitLine(contour, cv2.DIST_L2, 0, 0.01, 0.01)
+                            w = 972
+                            left = QtCore.QPointF(int(cx - vx * w), int(cy - vy * w))
+                            right = QtCore.QPointF(int(cx + vx * w), int(cy + vy * w))
+                            print("point", type(left.x), left.x)
+                            center = QtCore.QPointF(int(cx - vx * w +1), int(cy - vy * w+1))
+                            print("line:", left, right, center)
+                            sl.addPoint(left)
+                            sl.addPoint(center)
+                            sl.addPoint(right)
+                            sl.close()
+                            s.append(sl)
                     for point in contour:
                         shape.addPoint(QtCore.QPointF(point[0][0], point[0][1]))
                     shape.close()
