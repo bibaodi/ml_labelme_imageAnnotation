@@ -6,8 +6,6 @@ import sys
 import warnings
 import webbrowser
 import json
-import codecs
-import cv2
 
 from qtpy import QT_VERSION
 from qtpy import QtCore
@@ -270,7 +268,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             config = get_config()
         self._config = config
         self.multicolor = MultiColor()
-        self.ai = {"use_predictor": False, "use_approximate": True}
+        self.ai = {"use_predictor": False, "use_approximate": True, "auto_doppler": False}
         self.contours = None
         if self.ai['use_predictor'] and ai:
             model_files = ai.get_model_files_path([self._config['ai_config']['model_file'],
@@ -521,12 +519,18 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             u'显示原始轮廓',
             self.toggleAiApproximate,
             icon='approximate', tip='toggle Ai Approximate',
-            checkable=True, enabled=True)
+            checkable=True, enabled=False)
         usePredictionAsAnnotation = action(
             u'轮廓转化为标注',
             self.transPrediction2Annotation,
             icon='apply', tip='将AI生成的预测轮廓转化为标注的多边形',
             checkable=False, enabled=False)
+        useAiAutoDoppler = action(
+            u'自动多普勒参数计算',
+            self.toggleAiAutoDoppler,
+            icon='apply', tip='根据血管轮廓计算血管中点, 走向以引用多普勒',
+            checkable=False, enabled=False
+        )
 
         zoom = QtWidgets.QWidgetAction(self)
         zoom.setDefaultWidget(self.zoomWidget)
@@ -616,10 +620,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
             onShapesPresent=(saveAs, hideAll, showAll, hideOneType, showOneType,
                              hideOneType1, showOneType1, hideOneType2, showOneType2,
-                             showLabelTextOnPolygons, hotkeys[0], hotkeys[1], hotkeys[2], hotkeys[3],hotkeys[4], hotkeys[5], hotkeys[6], hotkeys[7], hotkeys[8], hotkeys[9],
+                             showLabelTextOnPolygons, hotkeys[0], hotkeys[1], hotkeys[2], hotkeys[3],hotkeys[4],
+                             hotkeys[5], hotkeys[6], hotkeys[7], hotkeys[8], hotkeys[9],
                              changePolygonLine2Wide,
                              hideVertexes,
-                             multiColorShape, usePredictionAsAnnotation),
+                             multiColorShape,
+                             usePredictionAsAnnotation, useAiApproximate, useAiAutoDoppler),
         )
         self.menu_ai = QtWidgets.QMenu(u'AI')
 
@@ -646,7 +652,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             hideAll, showAll, hideOneType, showOneType, hideOneType1, showOneType1, hideOneType2, showOneType2, None,
             hotkeys[0], hotkeys[1], hotkeys[2], hotkeys[3], hotkeys[4], hotkeys[5], hotkeys[6], hotkeys[7], hotkeys[8],
             hotkeys[9], None))
-        addActions(self.menus.menu_ai, (useAiPredictor, useAiApproximate, usePredictionAsAnnotation, None))
+        addActions(self.menus.menu_ai,
+                   (useAiPredictor, useAiApproximate, useAiAutoDoppler, usePredictionAsAnnotation, None))
         self.menus.file.aboutToShow.connect(self.updateFileMenu)
 
         # Custom context menu for the canvas widget:
@@ -1009,6 +1016,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                         shape.addPoint(QtCore.QPointF(point[0][0], point[0][1]))
                     shape.close()
                     s.append(shape)
+                    if self.ai["auto_doppler"]:
+                        s += ai.get_doppler_point(contour, Shape, label, self.multicolor)
         self.loadShapes(s)
 
     def saveLabels(self, filename):
@@ -1218,6 +1227,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.ai['use_approximate'] = not self.ai['use_approximate']
         self.reloadCurrentImg()
 
+    def toggleAiAutoDoppler(self):
+        self.ai['auto_doppler'] = not self.ai['auto_doppler']
+        self.reloadCurrentImg()
+
     def transPrediction2Annotation(self):
         count = self.canvas.transferShape2Annotation()
         if count:
@@ -1364,41 +1377,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                     #shape = Shape(label='AI:' + label, multi_color=self.multicolor)
                     shape = Shape(label=label+"-ai", multi_color=self.multicolor)
                     shape.is_generated_by_ai = True
-                    if 'CA' in shape.label: # rect
-                        rectangle_box2d = cv2.minAreaRect(contour)
-                        rectangle = cv2.boxPoints(rectangle_box2d)
-                        print("rectangle:", rectangle)
-                        sr = Shape(label=label+"rect", multi_color=self.multicolor)
-                        for point in rectangle:
-                            sr.addPoint(QtCore.QPointF(point[0], point[1]))
-                        sr.close()
-                        s.append(sr)
-                        if 1: # center
-                            sc = Shape(label=label + "center", multi_color=self.multicolor)
-                            print("rectangle_box2d[0]", rectangle_box2d[0])
-                            for delta in range(4):
-                                sc.addPoint(QtCore.QPointF(rectangle_box2d[0][0]+delta-2, rectangle_box2d[0][1]+delta-2))
-                            sc.close()
-                            s.append(sc)
-                        if 1: # direct
-                            sl = Shape(label=label + "line", multi_color=self.multicolor)
-                            line_temp = cv2.fitLine(contour, cv2.DIST_HUBER, 0, 0.1, 0.01)
-                            [vx, vy, cx, cy] = cv2.fitLine(contour, cv2.DIST_L2, 0, 0.01, 0.01)
-                            w = 972
-                            left = QtCore.QPointF(int(cx - vx * w), int(cy - vy * w))
-                            right = QtCore.QPointF(int(cx + vx * w), int(cy + vy * w))
-                            print("point", type(left.x), left.x)
-                            center = QtCore.QPointF(int(cx - vx * w +1), int(cy - vy * w+1))
-                            print("line:", left, right, center)
-                            sl.addPoint(left)
-                            sl.addPoint(center)
-                            sl.addPoint(right)
-                            sl.close()
-                            s.append(sl)
                     for point in contour:
                         shape.addPoint(QtCore.QPointF(point[0][0], point[0][1]))
                     shape.close()
                     s.append(shape)
+                    if self.ai['auto_doppler']:
+                        s += ai.get_doppler_point(contour, Shape, label, self.multicolor)
             self.loadShapes(s)
         self.setClean()
         self.canvas.setEnabled(True)
