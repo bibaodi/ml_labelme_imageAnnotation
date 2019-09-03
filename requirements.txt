@@ -9,3 +9,4 @@ PyQt4==4.11.4
 PySide2==5.12.3
 matplotlib==3.1.0
 PyYAML==5.1
+pydicom
