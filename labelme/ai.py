@@ -329,7 +329,7 @@ class ImagePostProcess(object):
                     approx[:, :, 0] += math.ceil(horizontal_displacement)
                     d[label].append(approx)
                 else:
-                    approx[:, :, 0] += math.ceil(horizontal_displacement)
+                    contour[:, :, 0] += math.ceil(horizontal_displacement)
                     d[label].append(contour)
         for key in d:
             log.info(f"contours: {key}:{len(d[key])}")
