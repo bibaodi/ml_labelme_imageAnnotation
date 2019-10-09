@@ -1352,7 +1352,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             self.labelFile = None
         image = QtGui.QImage.fromData(self.imageData)
         if self.predictor:
-            epsilon = float(self._config['ai_config']['epsilon']) if self.ai['use_approximate'] else 0
+            epsilon = float(self._config['ai_config']['epsilon']) if self.ai['use_approximate'] else 0.0
             self.contours = self.predictor.process_predict(self.imageData, epsilon)
 
         if image.isNull():
