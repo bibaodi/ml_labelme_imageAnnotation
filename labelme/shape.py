@@ -3,7 +3,7 @@ from qtpy import QtCore
 from labelme.lib import distance
 from labelme import logger
 from polylabel import polylabel
-
+from labelme import ai
 # TODO(unknown):
 # - [opt] Store paths instead of creating new ones at each paint.
 
@@ -34,7 +34,7 @@ class Shape(object):
     shape_multi_color = True
 
     show_hide_labels = [
-            ['BP'],
+            [ai.ai_label_suffix],
             ['Interscalene'],
             ['ASM', 'MSM', 'Vessel'],
         ]
@@ -198,7 +198,7 @@ class Shape(object):
 
             text = self.getAbbreviationInLabel()
             if self.is_generated_by_ai:
-                text += "(AI)"
+                text += ai.ai_label_suffix
             center_x = re_ponit[0] - painter.fontMetrics().width(text) / 2
             center_y = re_ponit[1] + painter.fontMetrics().height() / 2
 

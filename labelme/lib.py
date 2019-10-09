@@ -7,6 +7,7 @@ from qtpy import QtWidgets
 import numpy as np
 
 here = osp.dirname(osp.abspath(__file__))
+ai_label_suffix = "-ai"
 
 
 def isKeywordInString(keyword, string):

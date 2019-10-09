@@ -268,9 +268,9 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             config = get_config()
         self._config = config
         self.multicolor = MultiColor()
-        self.ai = {"use_predictor": False, "use_approximate": True, "auto_doppler": False}
+        self.ai_config = ai.ai_config
         self.contours = None
-        if self.ai['use_predictor'] and ai:
+        if self.ai_config['use_predictor'] and ai:
             model_files = ai.get_model_files_path([self._config['ai_config']['model_file'],
                                                    self._config['ai_config']['model_desc_file']])
             logger.info(f"ai: files:{model_files}")
@@ -439,13 +439,13 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                          functools.partial(self.togglePolygons, True), shortcuts['show_all_polygons'],
                          icon='eye', tip='Show all polygons', enabled=False)
 
-        hideOneType = action(u'隐藏神经标注',
+        hideOneType = action(u'隐藏AI预测',
                          functools.partial(self.hideOneTypePolygons, Shape.show_hide_labels[0]), 'R',
-                         icon='eye', tip='Hide BP polygons', enabled=False)
+                         icon='eye', tip='Hide AI-inference polygons', enabled=False)
 
-        showOneType = action(u'显示神经标注',
+        showOneType = action(u'显示AI预测',
                          functools.partial(self.showOneTypePolygons, Shape.show_hide_labels[0]), 'F',
-                         icon='eye', tip='Hide BP polygons', enabled=False)
+                         icon='eye', tip='Hide AI-inference polygons', enabled=False)
 
         hideOneType1 = action(u'隐藏肌肉血管标注',
                          functools.partial(self.hideOneTypePolygons, Shape.show_hide_labels[1]), 'Y',
@@ -992,6 +992,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             for i in Shape.show_hide_labels:
                 if lib.isKeywordInString(i, shape.label):
                     item.setCheckState(Qt.Checked if Shape.show_hide_global_state[str(i)] else Qt.Unchecked)
+                if shape.is_generated_by_ai and ai.ai_label_suffix in i:
+                    item.setCheckState(Qt.Checked if Shape.show_hide_global_state[str(i)] else Qt.Unchecked)
 
         self.canvas.loadShapes(shapes)
 
@@ -1016,7 +1018,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                         shape.addPoint(QtCore.QPointF(point[0][0], point[0][1]))
                     shape.close()
                     s.append(shape)
-                    if self.ai["auto_doppler"]:
+                    if self.ai_config["auto_doppler"]:
                         s += ai.get_doppler_point(contour, Shape, label, self.multicolor)
         self.loadShapes(s)
 
@@ -1168,14 +1170,16 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         Shape.show_hide_global_state[str(keyword)] = False
 
         for item, shape in self.labelList.itemsToShapes:
-            if lib.isKeywordInString(keyword=keyword, string=shape.label):
+            if lib.isKeywordInString(keyword=keyword, string=shape.label) or\
+                    (shape.is_generated_by_ai and ai.ai_label_suffix in keyword):
                 item.setCheckState(Qt.Unchecked)
 
     def showOneTypePolygons(self, keyword):
         Shape.show_hide_global_state[str(keyword)] = True
 
         for item, shape in self.labelList.itemsToShapes:
-            if lib.isKeywordInString(keyword=keyword, string=shape.label):
+            if lib.isKeywordInString(keyword=keyword, string=shape.label) or\
+                    (shape.is_generated_by_ai and ai.ai_label_suffix in keyword):
                 item.setCheckState(Qt.Checked)
 
     def hideOrShow(self, shortcut):
@@ -1196,6 +1200,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                     item.setCheckState(Qt.Checked)
                     Shape.show_hide_global_state[shape.label] = False
         logger.info("shortcut is <{0}. {1}".format(shortcut, Shape.show_hide_global_state))
+
     def toggleTextOnPolygons(self):
         Shape.label_text_on_polygon = not Shape.label_text_on_polygon
         self.repaint()
@@ -1211,8 +1216,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.repaint()
 
     def toggleAiPredictor(self):
-        self.ai['use_predictor'] = not self.ai['use_predictor']
-        if self.ai['use_predictor'] and ai:
+        self.ai_config['use_predictor'] = not self.ai_config['use_predictor']
+        if self.ai_config['use_predictor'] and ai:
             model_files = ai.get_model_files_path([self._config['ai_config']['model_file'],
                                                    self._config['ai_config']['model_desc_file']])
             logger.info(f"ai: files:{model_files}")
@@ -1224,11 +1229,11 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.reloadCurrentImg()
 
     def toggleAiApproximate(self):
-        self.ai['use_approximate'] = not self.ai['use_approximate']
+        self.ai_config['use_approximate'] = not self.ai_config['use_approximate']
         self.reloadCurrentImg()
 
     def toggleAiAutoDoppler(self):
-        self.ai['auto_doppler'] = not self.ai['auto_doppler']
+        self.ai_config['auto_doppler'] = not self.ai_config['auto_doppler']
         self.reloadCurrentImg()
 
     def transPrediction2Annotation(self):
@@ -1352,7 +1357,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             self.labelFile = None
         image = QtGui.QImage.fromData(self.imageData)
         if self.predictor:
-            epsilon = float(self._config['ai_config']['epsilon']) if self.ai['use_approximate'] else 0.0
+            epsilon = float(self._config['ai_config']['epsilon']) if self.ai_config['use_approximate'] else 0.0
             self.contours = self.predictor.process_predict(self.imageData, epsilon)
 
         if image.isNull():
@@ -1374,13 +1379,13 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             s = []
             for label in self.contours:
                 for contour in self.contours[label]:
-                    shape = Shape(label=label+"-ai", multi_color=self.multicolor)
+                    shape = Shape(label=label, multi_color=self.multicolor)
                     shape.is_generated_by_ai = True
                     for point in contour:
                         shape.addPoint(QtCore.QPointF(point[0][0], point[0][1]))
                     shape.close()
                     s.append(shape)
-                    if self.ai['auto_doppler']:
+                    if self.ai_config['auto_doppler']:
                         s += ai.get_doppler_point(contour, Shape, label, self.multicolor)
             self.loadShapes(s)
         self.setClean()

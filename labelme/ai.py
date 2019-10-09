@@ -15,6 +15,8 @@ from labelme import logger
 from labelme import lib
 log = logger
 
+ai_config = {"use_predictor": False, "use_approximate": True, "auto_doppler": False}
+ai_label_suffix = "-ai"
 
 def resize(img: np.ndarray, size: int=None, interpolation: int=cv2.INTER_AREA) -> np.ndarray:
     """
