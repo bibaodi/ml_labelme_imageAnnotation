@@ -1,5 +1,4 @@
-tensorflow==1.6.0
-Shapely==1.6.4.post1
+
 opencv_python==3.4.5.20
 QtPy==1.4.2
 numpy==1.14.3
