@@ -58,5 +58,5 @@ ai_config:
   available: true
   epsilon: 0.01
   model_desc_file: "plaq_v5.0_total.xml"
-  model_file: "linknet_Plaque.V5.0.total.aug_0509_96.pb"
-  model_image_size: 96
+  model_file: "linknet_model.tflite"
+  labellist: ['颈动脉:CA', '颈静脉:JV', '斑块:Plaque', '_background_']

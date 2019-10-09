@@ -1,6 +1,7 @@
 # encoding: utf-8
 # date: 20190528
 # function: 提供对图片进行指定模型的预测功能, 预测结果会在原始图片上面以轮廓线的形式显示
+#
 
 import os
 import math
@@ -9,6 +10,7 @@ import cv2
 import tensorflow as tf
 import numpy as np
 import copy
+from qtpy import QtCore
 from labelme import logger
 from labelme import lib
 log = logger
@@ -73,10 +75,10 @@ def crop_image(image: np.ndarray):
 
 class ImagePreProcess(object):
     """crop image to square multiple of 32 and then resize."""
-    def __init__(self, image_data=None, model_image_size=96, do_clahe=False):
+    def __init__(self, image_data=None):
         self.image_origin = None
         self.image_processed = None
-        self.image_size = model_image_size
+        self.image_size = None
         self.croped_size = None
         self.origin_size = None
         if image_data:
@@ -85,18 +87,34 @@ class ImagePreProcess(object):
             self.image_origin = cv2.imdecode(img_array, cv2.IMREAD_GRAYSCALE)
             self.origin_size = self.image_origin.shape
             log.info(f"image origin shape:{self.origin_size}")
-            self.image_processed = crop_image(self.image_origin)
-            self.croped_size = self.image_processed.shape
-            log.info(f"ori:({self.origin_size}), croped:({self.croped_size})")
-            self.image_processed = resize(self.image_processed, size=96)
-            log.info(f"ori:({self.image_origin.shape}), resized:({self.image_processed.shape})")
-            if do_clahe:
-                clahe = cv2.createCLAHE(clipLimit=1.5, tileGridSize=(7, 7))
-                self.image_processed = clahe.apply(self.image_processed)[..., None]
 
-    def convert_image(self, ):
-        pass
+    def do_clahe(self, ori_img):
+        clahe = cv2.createCLAHE(clipLimit=1.5, tileGridSize=(7, 7))
+        img = clahe.apply(ori_img)[..., None]
+        return img
 
+    def crop_image(self, ori_img):
+        img = crop_image(ori_img)
+        self.croped_size = img.shape
+        log.info(f"ori:({self.origin_size}), croped:({self.croped_size})")
+        return img
+
+    def resize_image(self, ori_img, dsize):
+        img = resize(ori_img, size=dsize)
+        log.info(f"ori:({self.image_origin.shape}), resized:({img.shape})")
+        return img
+
+    def process_image(self, ori_img=None, do_clahe=True, model_input_size=96):
+        if ori_img is None:
+            ori_img = self.image_origin
+        if ori_img is None:
+            log.error("original Image can not be None!")
+            return None
+        img = self.resize_image(self.crop_image(ori_img), model_input_size)
+        if do_clahe:
+            img = self.do_clahe(img)
+        self.image_processed = img
+        return img
 
 def load_graph(frozen_graph_filename):
     """ Load tensorflow graph from protobuffer file.
@@ -113,64 +131,6 @@ def load_graph(frozen_graph_filename):
     with tf.Graph().as_default() as graph:
         tf.import_graph_def(graph_def, name="prefix")
     return graph
-
-
-class SegmentationRunner(object):
-    """
-    Load model for predicting.
-    `load_model` will load network model from proto buffer file.
-    `predict` will predict on a single image
-    """
-
-    def __init__(self, output_type='mask'):
-        """
-        Initialize
-        Args:
-            output_type (str): 'classifier' for image-level probability, 'mask' for pixel-level probability
-        """
-        self.img_size = None
-        self.sess = None
-        self.graph = None
-        self.x = None
-        self.y = None
-        if output_type not in ['mask', 'classifier']:
-            raise ValueError(f'Unknown output_type {output_type}. Must be either mask or classifier')
-        self.output_type = output_type
-
-    def load_model(self, model_file, img_size=416):
-        """
-        Load model into memory.
-        Args:
-            model_file (str): Model file
-            img_size (int): image size
-        """
-        self.img_size = img_size
-        if not os.path.isfile(model_file):
-            raise ValueError("Model file not exist!")
-        if img_size % 32 != 0:
-            raise ValueError('Input image shape must be divisible by 32')
-        if img_size not in [96, 128, 160, 224, 416]:
-            raise ValueError('Input size must be in [96, 128, 160, 224, 416] for segmentation')
-        self.graph = load_graph(model_file)
-        ops = self.graph.get_operations()
-        self.x, self.y = ops[0].outputs[0], ops[-1].outputs[0]
-
-    def prepare_session(self):
-        self.sess = tf.Session(graph=self.graph)
-
-    def predict(self, x_img):
-        """
-        Predict on a array of images
-        Args:
-            x_img (np.ndarray): Input n_image x nrow x ncol x nch image
-        Returns:
-            np.ndarray: nrow x ncol x nch mask prediction probability
-        """
-        if self.sess:
-            ypred = self.sess.run(self.y, feed_dict={self.x: x_img[None]})[0]
-        if self.output_type == 'classifier':
-            return ypred.flatten()
-        return ypred
 
 
 def threshold(img, thresh):
@@ -374,83 +334,88 @@ class ImagePostProcess(object):
         for key in d:
             log.info(f"contours: {key}:{len(d[key])}")
         return d
-        pass
 
 
 class PredictImage(object):
-    def __init__(self, model_file, model_desc_file, model_image_size: int):
+    def __init__(self, model_file, model_desc_file, labellist):
         valid_path = lambda x: (True if x and isinstance(x, str) and os.path.isfile(x) else False)
         self.model_file = model_file if valid_path(model_file) else None
         self.model_desc_file = model_desc_file if valid_path(model_desc_file) else None
-        self.model_image_size = model_image_size if isinstance(model_image_size, int) and model_image_size > 0 else None
+        self.labellist = labellist if isinstance(labellist, list) else None
         self.contours = None
-        self.runner = None
-        if self.model_file and self.model_image_size:
-            self.init_model()
+        self.interpreter = None
+        if self.model_file:
+            self.interpreter = self.init_model(self.model_file)
         else:
             log.error(f"model file:'{model_file}' is not available!")
 
-    def init_model(self):
-        runner = SegmentationRunner()
-        runner.load_model(self.model_file, self.model_image_size)
-        runner.prepare_session()
-        self.runner = runner
+    def init_model(self, modelfile):
+        # Load TFLite model and allocate tensors.
+        interpreter = tf.lite.Interpreter(model_path=modelfile)
+        interpreter.allocate_tensors()
+        return interpreter
 
     def process_predict(self, image_data, epsilon=0.01):
-        if not self.runner:
-            log.error(f"runner is not available")
-            return None
         t0 = time.perf_counter()
-        pre = ImagePreProcess(image_data, model_image_size=self.model_image_size)
-        delta = time.perf_counter() - t0
-        t0 = time.perf_counter()
-        log.debug(f"+++++++++++++++++++++++++++++ pre cost: {delta}")
-        y = self.runner.predict(pre.image_processed)
-        delta = time.perf_counter() - t0
-        t0 = time.perf_counter()
-        log.debug(f"+++++++++++++++++++++++++++++ predict cost: {delta}")
-        post = ImagePostProcess(thresh=0.26, pc=0.005, cc=True)
-        y_thre = post.apply_all_thresholds(y)
-        y_resized = post.scale_masks(y_thre, pre.croped_size[0])
-        labellist = ['颈动脉:CA', '颈静脉:JV', '斑块:Plaque', '_background_']
-        contours = post.transfer_mask2contour(y_resized, labellist, (pre.origin_size[1] - pre.croped_size[1])/2,
-                                              epsilon=epsilon)
+        interpreter = self.interpreter
+        labellist = self.labellist
+        # Get input and output tensors.
+        input_details = interpreter.get_input_details()
+        output_details = interpreter.get_output_details()
 
-        delta = time.perf_counter() - t0
-        log.debug(f"+++++++++++++++++++++++++++++ post cost: {delta}")
+        # process image to fit model
+        input_shape = input_details[0]['shape']  # [1,96,96,1]
+        img_pre_obj = ImagePreProcess(image_data)
+        img = img_pre_obj.process_image(do_clahe=True, model_input_size=input_shape[1])
+        input_data = img
+        try:
+            interpreter.set_tensor(input_details[0]['index'], input_data[None].astype(np.float32))
+        except Exception as e:
+            log.error(str(e))
+            raise e
+        interpreter.invoke()
+        # The function `get_tensor()` returns a copy of the tensor data.
+        # Use `tensor()` in order to get a pointer to the tensor.
+        output_data = interpreter.get_tensor(output_details[0]['index'])  # [1,96,96,4]
+        log.debug(f"+++++++++++++++++++++++++++++ predict cost: {time.perf_counter() - t0}")
+        img_post_obj = ImagePostProcess(thresh=0.26, pc=0.005, cc=True)
+        y_thre = img_post_obj.apply_all_thresholds(output_data[0])
+        y_resized = img_post_obj.scale_masks(y_thre, img_pre_obj.croped_size[0])
+        contours = img_post_obj.transfer_mask2contour(y_resized, labellist,
+                                                      (img_pre_obj.origin_size[1] - img_pre_obj.croped_size[1]) / 2,
+                                                      epsilon=epsilon)
+        log.debug(f"+++++++++++++++++++++++++++++all cost: {time.perf_counter() - t0}")
         return contours
 
-from PyQt5 import QtCore
-import time
 
 def get_doppler_point(contour, Shape, label, multicolor):
     t0 = time.perf_counter()
     s = []
     if 'CA' in label:  # rect
-        rectangle_box2d = cv2.minAreaRect(contour)
-        rectangle = cv2.boxPoints(rectangle_box2d)
+        rectangle_box2d = cv2.minAreaRect(contour)  # 根据轮廓获取最小矩形
+        rectangle = cv2.boxPoints(rectangle_box2d)  # 为了在labelme中显示矩形, 获取矩形的关键点
         print("rectangle:", rectangle)
-        sr = Shape(label=label + "rect", multi_color=multicolor)
+        sr = Shape(label=label + "rect", multi_color=multicolor)  # 为了显示构造labelme的Shape类型
         for point in rectangle:
             sr.addPoint(QtCore.QPointF(point[0], point[1]))
         sr.close()
         s.append(sr)
         if 1:  # center
             sc = Shape(label=label + "center", multi_color=multicolor)
-            print("rectangle_box2d[0]", rectangle_box2d[0])
+            print("rectangle_box2d[0]", rectangle_box2d[0])  ## 这就是矩形的中心
             for delta in range(4):
-                sc.addPoint(QtCore.QPointF(rectangle_box2d[0][0] + delta - 2, rectangle_box2d[0][1] + delta - 2))
+                sc.addPoint(QtCore.QPointF(rectangle_box2d[0][0] + delta - 2, rectangle_box2d[0][1] + delta - 2))  # 为了显示构造labelme的Shape类型, 可以忽略
             sc.close()
             s.append(sc)
         if 1:  # direct
             sl = Shape(label=label + "line", multi_color=multicolor)
-            line_temp = cv2.fitLine(contour, cv2.DIST_HUBER, 0, 0.1, 0.01)
-            [vx, vy, cx, cy] = cv2.fitLine(contour, cv2.DIST_L2, 0, 0.01, 0.01)
+            line_temp = cv2.fitLine(contour, cv2.DIST_HUBER, 0, 0.1, 0.01) # 获取趋势曲线
+            [vx, vy, cx, cy] = cv2.fitLine(contour, cv2.DIST_L2, 0, 0.01, 0.01) # 获取趋势曲线
             w = 600
-            left = QtCore.QPointF(int(cx - vx * w), int(cy - vy * w))
-            right = QtCore.QPointF(int(cx + vx * w), int(cy + vy * w))
+            left = QtCore.QPointF(int(cx - vx * w), int(cy - vy * w))  # 曲线的左侧点
+            right = QtCore.QPointF(int(cx + vx * w), int(cy + vy * w))  # 曲线的右侧点
             print("point", type(left.x), left.x)
-            center = QtCore.QPointF(int(cx - vx * w + 1), int(cy - vy * w + 1))
+            center = QtCore.QPointF(int(cx - vx * w + 1), int(cy - vy * w + 1))  # 曲线中点
             print("line:", left, right, center)
             sl.addPoint(left)
             sl.addPoint(center)

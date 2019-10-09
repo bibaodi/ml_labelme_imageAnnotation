@@ -276,7 +276,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             logger.info(f"ai: files:{model_files}")
             self.predictor = ai.PredictImage(model_file=model_files[0],
                                              model_desc_file=model_files[1],
-                                             model_image_size=self._config['ai_config']['model_image_size'])
+                                             labellist=self._config['ai_config']['labellist'])
         else:
             self.predictor = None
 
@@ -1217,7 +1217,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                                                    self._config['ai_config']['model_desc_file']])
             logger.info(f"ai: files:{model_files}")
             self.predictor = ai.PredictImage(model_file=model_files[0], model_desc_file=model_files[1],
-                                             model_image_size=int(self._config['ai_config']['model_image_size']))
+                                             labellist=self._config['ai_config']['labellist'])
         else:
             self.predictor = None
             self.contours = None
@@ -1374,7 +1374,6 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             s = []
             for label in self.contours:
                 for contour in self.contours[label]:
-                    #shape = Shape(label='AI:' + label, multi_color=self.multicolor)
                     shape = Shape(label=label+"-ai", multi_color=self.multicolor)
                     shape.is_generated_by_ai = True
                     for point in contour:
