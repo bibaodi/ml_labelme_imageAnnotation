@@ -119,21 +119,24 @@ class ImagePreProcess(object):
         self.image_processed = img
         return img
 
-def load_graph(frozen_graph_filename):
-    """ Load tensorflow graph from protobuffer file.
 
-    Args:
-        frozen_graph_filename (str): Full path to frozen pb file
-
-    Returns:
-        tensorflow graph
+def threshold_on_multi_channel(img, threshs):
     """
-    with tf.gfile.GFile(frozen_graph_filename, "rb") as f:
-        graph_def = tf.GraphDef()
-        graph_def.ParseFromString(f.read())
-    with tf.Graph().as_default() as graph:
-        tf.import_graph_def(graph_def, name="prefix")
-    return graph
+    Digitizes image based on probability threshold, each label has invidual threshold.
+    Args:
+        img (ndarray): Full (n_row, n_col, n_channel) image array
+        threshs (list of float): Threshold value between 0 and 1 for multi-mask
+    Returns:
+        ndarray: Digitized mask array
+    """
+    ret = np.zeros(img.shape)
+    nch = img.shape[-1]
+    label_channel_thresh = np.array(threshs)
+    if nch == 1:
+        ret[:, :, 0] = cv2.threshold(img, threshs[0], 1, cv2.THRESH_BINARY)[1].astype(np.uint8)
+    else:
+        ret[:, :, :] = np.greater(img, label_channel_thresh).astype(np.uint8)
+    return ret
 
 
 def threshold(img, thresh):
@@ -147,7 +150,7 @@ def threshold(img, thresh):
     Returns:
         ndarray: Digitized mask array
     """
-    log.info(f"img:{img.shape}, threshold:{thresh}")
+    log.debug(f"img:{img.shape}, threshold:{thresh}")
     thresholded_img = np.zeros(img.shape)
     nch = img.shape[-1]
     if nch == 1:
@@ -228,14 +231,6 @@ def prune_components(img, min_area_per=0.002, deep_prune=True):
     return masks
 
 
-def get_labels_from_mask(masks):
-    """
-    Get binary labels from input segmentation masks.
-    Masks must be 0's and 1's only
-    """
-    return np.array(np.sum(masks, axis=(0, 1, 2)) > 0, dtype=np.uint8)
-
-
 def get_model_files_path(model_files):
     """
     将配置文件中的模型参数转化为绝对路径. 默认为放置到models文件夹中
@@ -251,11 +246,11 @@ def get_model_files_path(model_files):
 
 
 class ImagePostProcess(object):
-    def __init__(self, thresh, pc, cc):
+    def __init__(self, thresh: dict=None, pc: float=None, cc: bool=None):
         """
         Initialization
         Args:
-            thresh :Threshold based on probability value (thresh)
+            thresh :Threshold based on probability value (thresh).dict for label's threshold. e.g({'plaque': 1e-3, 'CA': 0.26})
             pc: Threshold on pixel percentage (pc)
             cc: Remove small connected components (cc)
         """
@@ -263,30 +258,33 @@ class ImagePostProcess(object):
         self.pc = None
         self.cc = None
         self.background = "_background_"
-        if thresh and isinstance(thresh, float):
-            self.thresh = thresh
-        if pc and isinstance(pc, float):
+        labellist = ['CA', 'JV', 'Plaque', '_background_']
+        threshs = [0.1, 0.26, 1e-4, 0.26]
+        self.default_labels_thresholds = {i: j for i, j in zip(labellist, threshs)}
+        if thresh:
+            self.thresh = list(thresh.values())
+        if pc:
             self.pc = pc
-        if cc and isinstance(cc, bool):
+        if cc:
             self.cc = cc
         pass
 
-    def apply_all_thresholds(self, img, p_thresh=None, p_pc=None, p_cc=None):
+    def apply_all_thresholds(self, img, p_thresh: dict=None, p_pc: float=None, p_cc: bool=None):
         """
         Apply post processing to images.
         Args:
             img (ndarray): the image's predict array. nrow x xcol x nchannel
-            p_thresh :Threshold based on probability value (thresh)
+            p_thresh :Threshold based on probability value (thresh).dict for label's threshold. e.g({'plaque': 1e-3, 'CA': 0.26})
             p_pc: Threshold on pixel percentage (pc)
             p_cc: Remove small connected components (cc)
         Returns:
             ndarray: processed image array by threshold
         """
-
-        thresh = p_thresh if p_thresh and isinstance(p_thresh, float) else self.thresh
+        log.debug(f"thresholds dict is :param={p_thresh}, self.param={self.thresh}")
+        thresh = list(p_thresh.values()) if p_thresh and isinstance(p_thresh, dict) else self.thresh
         pc = p_pc if p_pc and isinstance(p_pc, float) else self.pc
         cc = p_cc if p_cc and isinstance(p_cc, float) else self.cc
-        y_pred_thresh = threshold(img, thresh)
+        y_pred_thresh = threshold_on_multi_channel(img, thresh)
         y_pred_thresh = threshold_on_pixel_count(y_pred_thresh, pc)
         if cc:
             y_pred_thresh = np.array(prune_components(img=y_pred_thresh, min_area_per=0.002,
@@ -294,6 +292,7 @@ class ImagePostProcess(object):
         log.info(f"apply threshold: img={y_pred_thresh.shape}")
 
         return y_pred_thresh
+
 
     def scale_masks(self, masks, size, interpolation=cv2.INTER_NEAREST):
         """ Resize masks
@@ -340,15 +339,20 @@ class ImagePostProcess(object):
 
 
 class PredictImage(object):
-    def __init__(self, model_file, model_desc_file, labellist):
+    def __init__(self, model_file, model_desc_file, labellist, threshs):
         valid_path = lambda x: (True if x and isinstance(x, str) and os.path.isfile(x) else False)
         self.model_file = model_file if valid_path(model_file) else None
         self.model_desc_file = model_desc_file if valid_path(model_desc_file) else None
         self.labellist = labellist if isinstance(labellist, list) else None
+        self.thresholds = {i: j for i, j in zip(labellist, threshs)}
         self.contours = None
         self.interpreter = None
         if self.model_file:
             self.interpreter = self.init_model(self.model_file)
+            output_details = self.interpreter.get_output_details()
+            if output_details[0]['shape'][-1] != len(threshs):
+                log.error("threshs' count  must be equal to output channels' count!")
+                self.thresholds = None
         else:
             log.error(f"model file:'{model_file}' is not available!")
 
@@ -381,7 +385,11 @@ class PredictImage(object):
         # Use `tensor()` in order to get a pointer to the tensor.
         output_data = interpreter.get_tensor(output_details[0]['index'])  # [1,96,96,4]
         log.debug(f"+++++++++++++++++++++++++++++ predict cost: {time.perf_counter() - t0}")
-        img_post_obj = ImagePostProcess(thresh=0.26, pc=0.005, cc=True)
+        if not isinstance(self.thresholds, dict):
+            errmsg = f"thresholds error: {self.thresholds}"
+            log.error(errmsg)
+            raise ValueError(errmsg)
+        img_post_obj = ImagePostProcess(thresh=self.thresholds, pc=0.005, cc=True)
         y_thre = img_post_obj.apply_all_thresholds(output_data[0])
         y_resized = img_post_obj.scale_masks(y_thre, img_pre_obj.croped_size[0])
         contours = img_post_obj.transfer_mask2contour(y_resized, labellist,

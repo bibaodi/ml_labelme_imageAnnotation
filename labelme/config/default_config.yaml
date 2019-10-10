@@ -60,3 +60,4 @@ ai_config:
   model_desc_file: "plaq_v5.0_total.xml"
   model_file: "linknet_model.tflite"
   labellist: ['颈动脉:CA', '颈静脉:JV', '斑块:Plaque', '_background_']
+  thresholds: [0.1, 0.26, 0.001, 0.26]

@@ -276,7 +276,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             logger.info(f"ai: files:{model_files}")
             self.predictor = ai.PredictImage(model_file=model_files[0],
                                              model_desc_file=model_files[1],
-                                             labellist=self._config['ai_config']['labellist'])
+                                             labellist=self._config['ai_config']['labellist'],
+                                             threshs=self._config['ai_config']['thresholds'])
         else:
             self.predictor = None
 
@@ -1010,7 +1011,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 shape.line_color = QtGui.QColor(*line_color)
             if fill_color:
                 shape.fill_color = QtGui.QColor(*fill_color)
-        if isinstance(self.contours, dict):
+        if isinstance(self.contours, dict):  # 当数据已经标注的时候, 预测轮廓在这里加载20191010
             for label in self.contours:
                 for contour in self.contours[label]:
                     shape = Shape(label=label+ai.ai_label_suffix, multi_color=self.multicolor)
@@ -1223,7 +1224,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                                                    self._config['ai_config']['model_desc_file']])
             logger.info(f"ai: files:{model_files}")
             self.predictor = ai.PredictImage(model_file=model_files[0], model_desc_file=model_files[1],
-                                             labellist=self._config['ai_config']['labellist'])
+                                             labellist=self._config['ai_config']['labellist'],
+                                             threshs=self._config['ai_config']['thresholds'])
         else:
             self.predictor = None
             self.contours = None
@@ -1376,7 +1378,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.canvas.loadPixmap(QtGui.QPixmap.fromImage(image))
         if self.labelFile:
             self.loadLabels(self.labelFile.shapes)
-        elif self.contours and isinstance(self.contours, dict):
+        elif self.contours and isinstance(self.contours, dict):   # 当数据没有标注json的时候, 预测轮廓在这里加载20191010
             s = []
             for label in self.contours:
                 for contour in self.contours[label]:

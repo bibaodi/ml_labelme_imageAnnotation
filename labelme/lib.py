@@ -146,11 +146,12 @@ class MultiColor:
 
 class HotKeys:
     prefix = u"快捷键"
+
     def __init__(self):
         self.readme = u"用于支持快捷键动态与labels绑定"
 
-    def hotkeyStr(sequexce):
-        return "{0}:{1}".format(HotKeys.prefix, sequexce)
+    def hotkeyStr(sequence):
+        return "{0}:{1}".format(HotKeys.prefix, sequence)
 
     def combineLabelStr(sequence, text):
         return "{1}({0}:{2})".format(HotKeys.prefix, text, sequence)
