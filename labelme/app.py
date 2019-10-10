@@ -439,28 +439,28 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                          functools.partial(self.togglePolygons, True), shortcuts['show_all_polygons'],
                          icon='eye', tip='Show all polygons', enabled=False)
 
-        hideOneType = action(u'隐藏AI预测',
+        hideOneType_AiPrediction = action(u'隐藏AI预测',
                          functools.partial(self.hideOneTypePolygons, Shape.show_hide_labels[0]), 'R',
                          icon='eye', tip='Hide AI-inference polygons', enabled=False)
 
-        showOneType = action(u'显示AI预测',
+        showOneType_AiPrediction = action(u'显示AI预测',
                          functools.partial(self.showOneTypePolygons, Shape.show_hide_labels[0]), 'F',
                          icon='eye', tip='Hide AI-inference polygons', enabled=False)
 
-        hideOneType1 = action(u'隐藏肌肉血管标注',
-                         functools.partial(self.hideOneTypePolygons, Shape.show_hide_labels[1]), 'Y',
+        hideOneType_humanLabel = action(u'隐藏人工标注',
+                         functools.partial(self.hideOneTypePolygons, Shape.show_hide_labels[1]), 'T',
                          icon='eye', tip='Hide Mussel Vessel polygons', enabled=False)
 
-        showOneType1 = action(u'显示肌肉血管标注',
-                         functools.partial(self.showOneTypePolygons, Shape.show_hide_labels[1]), 'H',
+        showOneType_humanLabel = action(u'显示人工标注',
+                         functools.partial(self.showOneTypePolygons, Shape.show_hide_labels[1]), 'G',
                          icon='eye', tip='Hide Mussel Vessel polygons', enabled=False)
 
-        hideOneType2 = action(u'隐藏肌间沟标注',
-                         functools.partial(self.hideOneTypePolygons, Shape.show_hide_labels[2]), 'T',
+        hideOneType2 = action(u'隐藏肌肉血管标注',
+                         functools.partial(self.hideOneTypePolygons, Shape.show_hide_labels[2]), 'Y',
                          icon='eye', tip='Hide Interscalene polygons', enabled=False)
 
-        showOneType2 = action(u'显示肌间沟标注',
-                         functools.partial(self.showOneTypePolygons, Shape.show_hide_labels[2]), 'G',
+        showOneType2 = action(u'显示肌肉血管标注',
+                         functools.partial(self.showOneTypePolygons, Shape.show_hide_labels[2]), 'H',
                          icon='eye', tip='Hide Interscalene polygons', enabled=False)
         hotkeys = []
         for i in range(10):
@@ -618,8 +618,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             onLoadActive=(close, createMode, editMode,
                           openPrevImg, openNextImg,),
 
-            onShapesPresent=(saveAs, hideAll, showAll, hideOneType, showOneType,
-                             hideOneType1, showOneType1, hideOneType2, showOneType2,
+            onShapesPresent=(saveAs, hideAll, showAll, hideOneType_AiPrediction, showOneType_AiPrediction,
+                             hideOneType_humanLabel, showOneType_humanLabel,
                              showLabelTextOnPolygons, hotkeys[0], hotkeys[1], hotkeys[2], hotkeys[3],hotkeys[4],
                              hotkeys[5], hotkeys[6], hotkeys[7], hotkeys[8], hotkeys[9],
                              changePolygonLine2Wide,
@@ -649,7 +649,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             fitWindow, fitWidth, None,
             openPrevImg, openNextImg, None,
             showLabelTextOnPolygons, changePolygonLine2Wide, None,
-            hideAll, showAll, hideOneType, showOneType, hideOneType1, showOneType1, hideOneType2, showOneType2, None,
+            hideAll, showAll, hideOneType_AiPrediction, showOneType_AiPrediction, hideOneType_humanLabel, showOneType_humanLabel, None,
             hotkeys[0], hotkeys[1], hotkeys[2], hotkeys[3], hotkeys[4], hotkeys[5], hotkeys[6], hotkeys[7], hotkeys[8],
             hotkeys[9], None))
         addActions(self.menus.menu_ai,
@@ -985,14 +985,15 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
     def loadShapes(self, shapes):
         for shape in shapes:
-            #print("AI.shape:", shape.label, shape.points)
             self.addLabel(shape)
         for item, shape in self.labelList.itemsToShapes:
             item.setCheckState(Qt.Checked if Shape.show_all_polygon else Qt.Unchecked)
             for i in Shape.show_hide_labels:
                 if lib.isKeywordInString(i, shape.label):
                     item.setCheckState(Qt.Checked if Shape.show_hide_global_state[str(i)] else Qt.Unchecked)
-                if shape.is_generated_by_ai and ai.ai_label_suffix in i:
+                if ai.ai_label_suffix in i and shape.is_generated_by_ai:  # 保持对ai预测polygon的隐藏与否的状态
+                    item.setCheckState(Qt.Checked if Shape.show_hide_global_state[str(i)] else Qt.Unchecked)
+                if ai.human_label_tag in i and not shape.is_generated_by_ai:  # 保持对人工标注polygon的隐藏与否的状态
                     item.setCheckState(Qt.Checked if Shape.show_hide_global_state[str(i)] else Qt.Unchecked)
 
         self.canvas.loadShapes(shapes)
@@ -1012,7 +1013,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         if isinstance(self.contours, dict):
             for label in self.contours:
                 for contour in self.contours[label]:
-                    shape = Shape(label=label, multi_color=self.multicolor)
+                    shape = Shape(label=label+ai.ai_label_suffix, multi_color=self.multicolor)
                     shape.is_generated_by_ai = True
                     for point in contour:
                         shape.addPoint(QtCore.QPointF(point[0][0], point[0][1]))
@@ -1168,18 +1169,18 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
     def hideOneTypePolygons(self, keyword):
         Shape.show_hide_global_state[str(keyword)] = False
-
         for item, shape in self.labelList.itemsToShapes:
-            if lib.isKeywordInString(keyword=keyword, string=shape.label) or\
-                    (shape.is_generated_by_ai and ai.ai_label_suffix in keyword):
+            if lib.isKeywordInString(keyword=keyword, string=shape.label) or \
+                    (ai.ai_label_suffix in keyword and shape.is_generated_by_ai) or \
+                    (ai.human_label_tag in keyword and not shape.is_generated_by_ai):
                 item.setCheckState(Qt.Unchecked)
 
     def showOneTypePolygons(self, keyword):
         Shape.show_hide_global_state[str(keyword)] = True
-
         for item, shape in self.labelList.itemsToShapes:
             if lib.isKeywordInString(keyword=keyword, string=shape.label) or\
-                    (shape.is_generated_by_ai and ai.ai_label_suffix in keyword):
+                    (ai.ai_label_suffix in keyword and shape.is_generated_by_ai) or \
+                    (ai.human_label_tag in keyword and not shape.is_generated_by_ai):
                 item.setCheckState(Qt.Checked)
 
     def hideOrShow(self, shortcut):
@@ -1379,7 +1380,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             s = []
             for label in self.contours:
                 for contour in self.contours[label]:
-                    shape = Shape(label=label, multi_color=self.multicolor)
+                    shape = Shape(label=label+ai.ai_label_suffix, multi_color=self.multicolor)
                     shape.is_generated_by_ai = True
                     for point in contour:
                         shape.addPoint(QtCore.QPointF(point[0][0], point[0][1]))

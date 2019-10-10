@@ -3,6 +3,7 @@ from qtpy import QtCore
 from qtpy import QtGui
 from qtpy import QtWidgets
 from shapely import geometry
+from labelme import ai
 
 QT5 = QT_VERSION[0] == '5'
 
@@ -711,6 +712,7 @@ class Canvas(QtWidgets.QWidget):
                 return count
         for shape in self.shapes:
             if shape.is_generated_by_ai:
+                shape.label = shape.label.split(ai.ai_label_suffix)[0]
                 count += 1
                 shape.is_generated_by_ai = False
         return count

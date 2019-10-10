@@ -35,7 +35,7 @@ class Shape(object):
 
     show_hide_labels = [
             [ai.ai_label_suffix],
-            ['Interscalene'],
+            [ai.human_label_tag],
             ['ASM', 'MSM', 'Vessel'],
         ]
     show_hide_global_state = {
@@ -198,7 +198,7 @@ class Shape(object):
 
             text = self.getAbbreviationInLabel()
             if self.is_generated_by_ai:
-                text += ai.ai_label_suffix
+                text = text + ai.ai_label_suffix if ai.ai_label_suffix not in text else text
             center_x = re_ponit[0] - painter.fontMetrics().width(text) / 2
             center_y = re_ponit[1] + painter.fontMetrics().height() / 2
 
