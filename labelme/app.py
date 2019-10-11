@@ -2,6 +2,7 @@ import argparse
 import functools
 import os.path
 import re
+import copy
 import sys
 import warnings
 import webbrowser
@@ -283,6 +284,7 @@ class AiParameterWindow(QtWidgets.QDialog):
     def initVideoFileUI(self, grid):
         videoLabel = QtWidgets.QLabel(u'模型文件')
         self.videoEdit = QtWidgets.QLineEdit()
+        self.videoEdit.setText(self.config['model_file'])
         self.videoEdit.setReadOnly(True)
         videofileButton = QtWidgets.QPushButton(u"选择")
         grid.addWidget(videoLabel, 1, 0)
@@ -498,7 +500,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         delete = action(u'删除多边形', self.deleteSelectedShape,
                         shortcuts['delete_polygon'], 'cancel',
                         'Delete', enabled=False)
-        copy = action(u'复制多边形', self.copySelectedShape,
+        menu_copy = action(u'复制多边形', self.copySelectedShape,
                       shortcuts['duplicate_polygon'], 'copy',
                       'Create a duplicate of the selected polygon',
                       enabled=False)
@@ -608,6 +610,13 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             icon='apply', tip='根据血管轮廓计算血管中点, 走向以引用多普勒',
             checkable=False, enabled=False
         )
+        useAiImageCLAHE = action(
+            u'图片均衡化显示',
+            self.toggleAiImageCLAHE,
+            icon='apply', tip='将显示的图片应用均衡化处理后显示',
+            checkable=False, enabled=False
+        )
+
         ai_setting = action(
             u'设置',
             self.toggleAiSetting,
@@ -680,7 +689,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.actions = struct(
             save=save, saveAs=saveAs, open=open_, close=close,
             lineColor=color1, fillColor=color2,
-            delete=delete, edit=edit, copy=copy,
+            delete=delete, edit=edit, copy=menu_copy,
             undoLastPoint=undoLastPoint, undo=undo,
             createMode=createMode, editMode=editMode,
             shapeLineColor=shapeLineColor, shapeFillColor=shapeFillColor,
@@ -689,12 +698,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             zoomActions=zoomActions,
             fileMenuActions=(open_, opendir, save, saveAs, close, quit),
             tool=(),
-            editMenu=(edit, copy, delete, None,
+            editMenu=(edit, menu_copy, delete, None,
                       undo, undoLastPoint, None,
                       copyShapesToClipboard, pasteShapesFromClipboard, selectAllPolygons, None,
                       color1, color2),
             menu=(
-                createMode, editMode, edit, copy,
+                createMode, editMode, edit, menu_copy,
                 delete, shapeLineColor, shapeFillColor,
                 undo, undoLastPoint,
             ),
@@ -708,7 +717,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                              changePolygonLine2Wide,
                              hideVertexes,
                              multiColorShape,
-                             usePredictionAsAnnotation, useAiApproximate, useAiAutoDoppler),
+                             usePredictionAsAnnotation, useAiApproximate, useAiAutoDoppler, useAiImageCLAHE),
         )
         self.menu_ai = QtWidgets.QMenu(u'AI')
 
@@ -736,7 +745,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             hotkeys[0], hotkeys[1], hotkeys[2], hotkeys[3], hotkeys[4], hotkeys[5], hotkeys[6], hotkeys[7], hotkeys[8],
             hotkeys[9], None))
         addActions(self.menus.menu_ai,
-                   (useAiPredictor, useAiApproximate, useAiAutoDoppler, usePredictionAsAnnotation, None,
+                   (useAiPredictor, useAiApproximate, useAiAutoDoppler, usePredictionAsAnnotation, useAiImageCLAHE, None,
                    ai_setting, None))
         self.menus.file.aboutToShow.connect(self.updateFileMenu)
 
@@ -750,12 +759,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         if self._config['ai_config']['available']:
             self.actions.tool = (
                 open_, opendir, openNextImg, openPrevImg, save,
-                None, createMode, copy, delete, editMode, undo, None,
+                None, createMode, menu_copy, delete, editMode, undo, None,
                 zoomIn, zoom, zoomOut, fitWindow, fitWidth, None, usePredictionAsAnnotation)
         else:
             self.actions.tool = (
                 open_, opendir, openNextImg, openPrevImg, save,
-                None, createMode, copy, delete, editMode, undo, None,
+                None, createMode, menu_copy, delete, editMode, undo, None,
                 zoomIn, zoom, zoomOut, fitWindow, fitWidth)
 
         self.statusBar().showMessage('%s started.' % __appname__)
@@ -1327,6 +1336,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.ai_config['auto_doppler'] = not self.ai_config['auto_doppler']
         self.reloadCurrentImg()
 
+    def toggleAiImageCLAHE(self):
+        self.ai_config['clahe_on_show_image'] = not self.ai_config['clahe_on_show_image']
+        self.reloadCurrentImg()
+
     def toggleAiSetting(self):
         wd = AiParameterWindow(self._config['ai_config'])
         wd.exec_()
@@ -1419,7 +1432,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         if QtCore.QFile.exists(label_file) and \
                 LabelFile.isLabelFile(label_file):
             try:
-                self.labelFile = LabelFile(label_file)
+                self.labelFile = LabelFile(filename=label_file)
                 #for i in self.labelFile.shapes:
                     #print("labelFile:", type(i), type(i[1]), i)
                 # FIXME: PyQt4 installed via Anaconda fails to load JPEG
@@ -1452,10 +1465,14 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 # the filename is image not JSON
                 self.imagePath = filename
             self.labelFile = None
-        image = QtGui.QImage.fromData(self.imageData)
+        if self.ai_config["clahe_on_show_image"]:
+            image_copy = copy.deepcopy(self.imageData)
+            image = QtGui.QImage.fromData(ai.imagedata_ndarray2binary(ai.image_do_clahe(ai.imagedata_binary2ndarray(image_copy))))
+        else:
+            image = QtGui.QImage.fromData(self.imageData)
         if self.predictor:
             epsilon = float(self._config['ai_config']['epsilon']) if self.ai_config['use_approximate'] else 0.0
-            self.contours = self.predictor.process_predict(self.imageData, epsilon)
+            self.contours = self.predictor.process_predict(self.imageData, self.ai_config['clahe_on_show_image'], epsilon)
 
         if image.isNull():
             formats = ['*.{}'.format(fmt.data().decode())

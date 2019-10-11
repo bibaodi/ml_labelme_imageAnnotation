@@ -15,9 +15,38 @@ from labelme import logger
 from labelme import lib
 log = logger
 
-ai_config = {"use_predictor": False, "use_approximate": True, "auto_doppler": False}
+ai_config = {
+    "use_predictor": False,
+    "use_approximate": True,
+    "auto_doppler": False,
+    "clahe_on_show_image": False
+}
 ai_label_suffix = "-ai"
 human_label_tag = "humanLabeled"
+
+
+def imagedata_binary2ndarray(image_binary: bytes):
+    """
+    将以file.read()方式读取的图片数据转化为ndarray格式
+    :param image_binary: 图片文件的二进制流
+    :return: numpy格式图片
+    """
+    img_array = np.asarray(bytearray(image_binary), dtype=np.uint8)
+    image_ndarray = cv2.imdecode(img_array, cv2.IMREAD_GRAYSCALE)
+    return image_ndarray
+
+
+def imagedata_ndarray2binary(image_ndarray):
+    """
+    将ndarray的图片转化为文件流
+    :param image_ndarray: ndarray格式的图片
+    :return: 二进制流图片
+    """
+    ret, image_binary = cv2.imencode('.png', image_ndarray)
+    if ret == True:
+        return image_binary
+    else:
+        return None
 
 def resize(img: np.ndarray, size: int=None, interpolation: int=cv2.INTER_AREA) -> np.ndarray:
     """
@@ -31,11 +60,13 @@ def resize(img: np.ndarray, size: int=None, interpolation: int=cv2.INTER_AREA) -
     Returns:
         ndarray: resized image array
     """
-    img = img[..., None] if (len(img.shape) < 3) else img
-    r, c, nch = img.shape
+    img2 = img[..., None] if (len(img.shape) < 3) else img
+    r, c, nch = img2.shape
     if size is None:
         size = min(r, c)
-    return cv2.resize(img, (size, size), interpolation=interpolation).reshape(size, size, nch)
+    imgr = cv2.resize(img, (size, size), interpolation=interpolation)
+    imgr2 = imgr.reshape(size, size, nch)
+    return imgr2
 
 
 def crop(img: np.ndarray, row_start: int, col_start: int, size: int) -> np.ndarray:
@@ -76,25 +107,29 @@ def crop_image(image: np.ndarray):
     return crop(image, row_start, col_start, size)
 
 
+def image_do_clahe(ori_img):
+    """
+    对图片进行直方图均衡化, 参数与训练中处理保持一致
+    :param ori_img: 原始图片 ndarray
+    :return: 均衡化处理后的图片 ndarray
+    """
+    clahe = cv2.createCLAHE(clipLimit=1.5, tileGridSize=(7, 7))
+    img = clahe.apply(ori_img)
+    return img
+
+
 class ImagePreProcess(object):
     """crop image to square multiple of 32 and then resize."""
-    def __init__(self, image_data=None):
+    def __init__(self, image_data: bytes=None):
         self.image_origin = None
         self.image_processed = None
         self.image_size = None
         self.croped_size = None
         self.origin_size = None
-        if image_data:
-            image_binary = copy.deepcopy(image_data)
-            img_array = np.asarray(bytearray(image_binary), dtype=np.uint8)
-            self.image_origin = cv2.imdecode(img_array, cv2.IMREAD_GRAYSCALE)
+        if image_data is not None:
+            self.image_origin = imagedata_binary2ndarray(image_data)
             self.origin_size = self.image_origin.shape
             log.info(f"image origin shape:{self.origin_size}")
-
-    def do_clahe(self, ori_img):
-        clahe = cv2.createCLAHE(clipLimit=1.5, tileGridSize=(7, 7))
-        img = clahe.apply(ori_img)[..., None]
-        return img
 
     def crop_image(self, ori_img):
         img = crop_image(ori_img)
@@ -115,7 +150,7 @@ class ImagePreProcess(object):
             return None
         img = self.resize_image(self.crop_image(ori_img), model_input_size)
         if do_clahe:
-            img = self.do_clahe(img)
+            img = image_do_clahe(img)[..., None]  # 为了与模型输入一致, 保留最后一维
         self.image_processed = img
         return img
 
@@ -362,7 +397,7 @@ class PredictImage(object):
         interpreter.allocate_tensors()
         return interpreter
 
-    def process_predict(self, image_data, epsilon=0.01):
+    def process_predict(self, image_data, do_clahe, epsilon=0.01):
         t0 = time.perf_counter()
         interpreter = self.interpreter
         labellist = self.labellist
@@ -373,7 +408,7 @@ class PredictImage(object):
         # process image to fit model
         input_shape = input_details[0]['shape']  # [1,96,96,1]
         img_pre_obj = ImagePreProcess(image_data)
-        img = img_pre_obj.process_image(do_clahe=True, model_input_size=input_shape[1])
+        img = img_pre_obj.process_image(do_clahe=do_clahe, model_input_size=input_shape[1])
         input_data = img
         try:
             interpreter.set_tensor(input_details[0]['index'], input_data[None].astype(np.float32))
