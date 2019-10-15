@@ -368,7 +368,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.dirty = False
 
         self._noSelectionSlot = False
-
+        self.timer = QtCore.QTimer(self)
+        self.timer.timeout.connect(self.openNextImg)
         # Main widgets and related state.
         self.labelDialog = LabelDialog(
             parent=self,
@@ -476,6 +477,14 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         openPrevImg = action(u'上一张图', self.openPrevImg,
                              shortcuts['open_prev'], 'prev', u'Open Prev', enabled=False)
 
+        stopAutoPlay = action(u'停止自动播放',
+                         functools.partial(self._stopTimer), None,
+                         icon='pause_play', tip='Stop Auto Play', enabled=False)
+
+        startAutoPlay = action(u'开始自动播放',
+                         functools.partial(self._startTimer), None,
+                         icon='start_play', tip='Start Auto Play', enabled=False)
+
         save = action(u'保存', self.saveFile, shortcuts['save'], 'save',
                       'Save labels to file', enabled=False)
         saveAs = action(u'另存为', self.saveFileAs, shortcuts['save_as'],
@@ -534,13 +543,6 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                          functools.partial(self.showOneTypePolygons, Shape.show_hide_labels[1]), 'G',
                          icon='eye', tip='Hide Mussel Vessel polygons', enabled=False)
 
-        hideOneType2 = action(u'隐藏肌肉血管标注',
-                         functools.partial(self.hideOneTypePolygons, Shape.show_hide_labels[2]), 'Y',
-                         icon='eye', tip='Hide Interscalene polygons', enabled=False)
-
-        showOneType2 = action(u'显示肌肉血管标注',
-                         functools.partial(self.showOneTypePolygons, Shape.show_hide_labels[2]), 'H',
-                         icon='eye', tip='Hide Interscalene polygons', enabled=False)
         hotkeys = []
         for i in range(10):
             _hotkey = action(u'快捷键{0}'.format(i), functools.partial(self.hideOrShow, i), str(i),
@@ -708,7 +710,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 undo, undoLastPoint,
             ),
             onLoadActive=(close, createMode, editMode,
-                          openPrevImg, openNextImg,),
+                          openPrevImg, openNextImg, stopAutoPlay, startAutoPlay),
 
             onShapesPresent=(saveAs, hideAll, showAll, hideOneType_AiPrediction, showOneType_AiPrediction,
                              hideOneType_humanLabel, showOneType_humanLabel,
@@ -739,7 +741,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             hideVertexes, multiColorShape, None,
             zoomIn, zoomOut, zoomOrg, None,
             fitWindow, fitWidth, None,
-            openPrevImg, openNextImg, None,
+            openPrevImg, openNextImg, startAutoPlay, stopAutoPlay, None,
             showLabelTextOnPolygons, changePolygonLine2Wide, None,
             hideAll, showAll, hideOneType_AiPrediction, showOneType_AiPrediction, hideOneType_humanLabel, showOneType_humanLabel, None,
             hotkeys[0], hotkeys[1], hotkeys[2], hotkeys[3], hotkeys[4], hotkeys[5], hotkeys[6], hotkeys[7], hotkeys[8],
@@ -760,12 +762,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             self.actions.tool = (
                 open_, opendir, openNextImg, openPrevImg, save,
                 None, createMode, menu_copy, delete, editMode, undo, None,
-                zoomIn, zoom, zoomOut, fitWindow, fitWidth, None, usePredictionAsAnnotation)
+                zoomIn, zoom, zoomOut, fitWindow, fitWidth, None, usePredictionAsAnnotation, startAutoPlay, stopAutoPlay)
         else:
             self.actions.tool = (
                 open_, opendir, openNextImg, openPrevImg, save,
                 None, createMode, menu_copy, delete, editMode, undo, None,
-                zoomIn, zoom, zoomOut, fitWindow, fitWidth)
+                zoomIn, zoom, zoomOut, fitWindow, fitWidth, None, startAutoPlay, stopAutoPlay)
 
         self.statusBar().showMessage('%s started.' % __appname__)
         self.statusBar().show()
@@ -1308,6 +1310,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                     item.setCheckState(Qt.Checked)
                     Shape.show_hide_global_state[shape.label] = False
         logger.info("shortcut is <{0}. {1}".format(shortcut, Shape.show_hide_global_state))
+
+    def _startTimer(self):
+        self.timer.start(100)
+
+    def _stopTimer(self):
+        self.timer.stop()
 
     def toggleTextOnPolygons(self):
         Shape.label_text_on_polygon = not Shape.label_text_on_polygon
