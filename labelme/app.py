@@ -273,7 +273,7 @@ class AiParameterWindow(QtWidgets.QDialog):
         self.initVideoFileUI(grid)
         self.initThresholdsUI(grid)
         self.labelstartButton = QtWidgets.QPushButton(u"确定")
-        self.labelstartButton.clicked.connect(self.debug_it)
+        self.labelstartButton.clicked.connect(self.apply_ai_parameter)
         grid.addWidget(self.labelstartButton, 8, 1)
         self.setLayout(grid)
         self.resize(500, 350)
@@ -326,7 +326,7 @@ class AiParameterWindow(QtWidgets.QDialog):
                 self.videoEdit.setText(fname[0])
         return fname[0]
 
-    def debug_it(self):
+    def apply_ai_parameter(self):
         v = self.spinbox_threshold_ca.value()
         p = self.spinbox_threshold_plaque.value()
         msg = f"CA: {type(v)}, {v}; Plaque: {p}"
@@ -345,6 +345,40 @@ class AiParameterWindow(QtWidgets.QDialog):
             self.config['model_file'] = self.videoEdit.text()
         self.close()
         return
+
+
+class TimerIntervalSetWindows(QtWidgets.QDialog):
+    def __init__(self, interval):
+        super(TimerIntervalSetWindows, self).__init__()
+        self.interval = interval
+        self.initUI()
+
+    def initUI(self):
+        grid = QtWidgets.QGridLayout()
+        grid.setSpacing(3)
+        self.initIntervalUI(grid)
+        self.btn = QtWidgets.QPushButton(u"确定")
+        self.btn.clicked.connect(self.apply_interval)
+        grid.addWidget(self.btn, 8, 1)
+        self.setLayout(grid)
+        self.resize(500, 350)
+        self.setWindowTitle(u'播放时间间隔设置')
+        self.setModal(True)
+        self.show()
+
+    def initIntervalUI(self, grid):
+        label_name = QtWidgets.QLabel(u"时间间隔")
+        label_unit = QtWidgets.QLabel("ms")
+        self.spinbox = QtWidgets.QSpinBox()
+        self.spinbox.setRange(100, 5000)
+        self.spinbox.setValue(self.interval)
+        grid.addWidget(label_name, 2, 0)
+        grid.addWidget(self.spinbox, 2, 1)
+        grid.addWidget(label_unit, 2, 2)
+
+    def apply_interval(self):
+        self.interval = self.spinbox.value()
+        self.close()
 
 
 class MainWindow(QtWidgets.QMainWindow, WindowMixin):
@@ -368,6 +402,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.dirty = False
 
         self._noSelectionSlot = False
+        self.timer_interval = 100
         self.timer = QtCore.QTimer(self)
         self.timer.timeout.connect(self.openNextImg)
         # Main widgets and related state.
@@ -477,11 +512,11 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         openPrevImg = action(u'上一张图', self.openPrevImg,
                              shortcuts['open_prev'], 'prev', u'Open Prev', enabled=False)
 
-        stopAutoPlay = action(u'停止自动播放',
+        stopAutoPlay = action(u'停止播放',
                          functools.partial(self._stopTimer), None,
                          icon='pause_play', tip='Stop Auto Play', enabled=False)
 
-        startAutoPlay = action(u'开始自动播放',
+        startAutoPlay = action(u'开始播放',
                          functools.partial(self._startTimer), None,
                          icon='start_play', tip='Start Auto Play', enabled=False)
 
@@ -602,7 +637,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             icon='approximate', tip='toggle Ai Approximate',
             checkable=True, enabled=False)
         usePredictionAsAnnotation = action(
-            u'轮廓转化为标注',
+            u'自动标注',
             self.transPrediction2Annotation,
             icon='apply', tip='将AI生成的预测轮廓转化为标注的多边形',
             checkable=False, enabled=False)
@@ -622,9 +657,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         ai_setting = action(
             u'设置',
             self.toggleAiSetting,
-            icon='apply', tip='根据血管轮廓计算血管中点, 走向以引用多普勒',
+            icon='apply', tip='修改AI参数',
             checkable=False, enabled=True
         )
+
+        timer_interval_setting = action(u'设置', self.toggleAutoPlaySetting, icon='apply', tip='修改AI参数',
+                                        checkable=False, enabled=True)
 
         zoom = QtWidgets.QWidgetAction(self)
         zoom.setDefaultWidget(self.zoomWidget)
@@ -722,11 +760,13 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                              usePredictionAsAnnotation, useAiApproximate, useAiAutoDoppler, useAiImageCLAHE),
         )
         self.menu_ai = QtWidgets.QMenu(u'AI')
+        self.menu_play = QtWidgets.QMenu(u'播放')
 
         self.menus = struct(
             file=self.menu(u'文件'),
             edit=self.menu(u'编辑'),
             view=self.menu(u'查看'),
+            menu_play=self.menu_play,
             menu_ai=self.menu_ai,
             help=self.menu(u'帮助'),
             recentFiles=QtWidgets.QMenu(u'打开 最近'),
@@ -741,14 +781,16 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             hideVertexes, multiColorShape, None,
             zoomIn, zoomOut, zoomOrg, None,
             fitWindow, fitWidth, None,
-            openPrevImg, openNextImg, startAutoPlay, stopAutoPlay, None,
             showLabelTextOnPolygons, changePolygonLine2Wide, None,
-            hideAll, showAll, hideOneType_AiPrediction, showOneType_AiPrediction, hideOneType_humanLabel, showOneType_humanLabel, None,
+            hideAll, showAll, hideOneType_AiPrediction, showOneType_AiPrediction,
+            hideOneType_humanLabel, showOneType_humanLabel, None,
             hotkeys[0], hotkeys[1], hotkeys[2], hotkeys[3], hotkeys[4], hotkeys[5], hotkeys[6], hotkeys[7], hotkeys[8],
             hotkeys[9], None))
         addActions(self.menus.menu_ai,
-                   (useAiPredictor, useAiApproximate, useAiAutoDoppler, usePredictionAsAnnotation, useAiImageCLAHE, None,
-                   ai_setting, None))
+                   (useAiPredictor, useAiApproximate, useAiAutoDoppler, usePredictionAsAnnotation,
+                    useAiImageCLAHE, None, ai_setting, None))
+        addActions(self.menus.menu_play, (openPrevImg, openNextImg, startAutoPlay, stopAutoPlay,
+                                          timer_interval_setting, None))
         self.menus.file.aboutToShow.connect(self.updateFileMenu)
 
         # Custom context menu for the canvas widget:
@@ -825,6 +867,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.zoomWidget.valueChanged.connect(self.paintCanvas)
 
         self.populateModeActions()
+        self.menuBar().addMenu(self.menu_play)
         if self._config['ai_config']['available'] and ai:
             self.menuBar().addMenu(self.menus.menu_ai)
 
@@ -1312,7 +1355,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         logger.info("shortcut is <{0}. {1}".format(shortcut, Shape.show_hide_global_state))
 
     def _startTimer(self):
-        self.timer.start(100)
+        self.timer.start(self.timer_interval)
 
     def _stopTimer(self):
         self.timer.stop()
@@ -1353,6 +1396,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         wd.exec_()
         self.init_predictor()
         self.reloadCurrentImg()
+
+    def toggleAutoPlaySetting(self):
+        wd = TimerIntervalSetWindows(self.timer_interval)
+        wd.exec_()
+        self.timer_interval = wd.interval
+        self._stopTimer()
 
     def transPrediction2Annotation(self):
         count = self.canvas.transferShape2Annotation()
