@@ -378,18 +378,21 @@ class PredictImage(object):
         valid_path = lambda x: (True if x and isinstance(x, str) and os.path.isfile(x) else False)
         self.model_file = model_file if valid_path(model_file) else None
         self.model_desc_file = model_desc_file if valid_path(model_desc_file) else None
-        self.labellist = labellist if isinstance(labellist, list) else None
-        self.thresholds = {i: j for i, j in zip(labellist, threshs)}
         self.contours = None
         self.interpreter = None
         if self.model_file:
             self.interpreter = self.init_model(self.model_file)
             output_details = self.interpreter.get_output_details()
+            if 3 == output_details[0]['shape'][-1]:
+                threshs = [threshs[0], threshs[2], threshs[3]]  # JV may not exist
+                labellist = ['颈动脉:CA', '斑块:Plaque', '_background_']
             if output_details[0]['shape'][-1] != len(threshs):
                 log.error("threshs' count  must be equal to output channels' count!")
                 self.thresholds = None
         else:
             log.error(f"model file:'{model_file}' is not available!")
+        self.labellist = labellist if isinstance(labellist, list) else None
+        self.thresholds = {i: j for i, j in zip(labellist, threshs)}
 
     def init_model(self, modelfile):
         # Load TFLite model and allocate tensors.
