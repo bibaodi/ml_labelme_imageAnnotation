@@ -1472,7 +1472,18 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             image = QtGui.QImage.fromData(self.imageData)
         if self.predictor:
             epsilon = float(self._config['ai_config']['epsilon']) if self.ai_config['use_approximate'] else 0.0
-            self.contours = self.predictor.process_predict(self.imageData, self.ai_config['clahe_on_show_image'], epsilon)
+            self.contours = None
+            try:
+                ret, val = self.predictor.process_predict(self.imageData,
+                                                      self.ai_config['clahe_on_show_image'], epsilon)
+            except Exception as e:
+                self.errorMessage(u"AI预测异常", u"请修改AI配置参数\n" + str(e))
+                return False
+            if ret:
+               self.errorMessage(u"AI预测错误", u"请修改AI配置参数\n"+val)
+               return False
+            else:
+                self.contours = val
 
         if image.isNull():
             formats = ['*.{}'.format(fmt.data().decode())

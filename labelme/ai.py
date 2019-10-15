@@ -380,6 +380,8 @@ class PredictImage(object):
         self.model_desc_file = model_desc_file if valid_path(model_desc_file) else None
         self.contours = None
         self.interpreter = None
+        self.labellist = None
+        self.thresholds = None
         if self.model_file:
             self.interpreter = self.init_model(self.model_file)
             output_details = self.interpreter.get_output_details()
@@ -388,7 +390,7 @@ class PredictImage(object):
                 labellist = ['颈动脉:CA', '斑块:Plaque', '_background_']
             if output_details[0]['shape'][-1] != len(threshs):
                 log.error("threshs' count  must be equal to output channels' count!")
-                self.thresholds = None
+                return
         else:
             log.error(f"model file:'{model_file}' is not available!")
         self.labellist = labellist if isinstance(labellist, list) else None
@@ -417,7 +419,7 @@ class PredictImage(object):
             interpreter.set_tensor(input_details[0]['index'], input_data[None].astype(np.float32))
         except Exception as e:
             log.error(str(e))
-            raise e
+            return -1, str(e)
         interpreter.invoke()
         # The function `get_tensor()` returns a copy of the tensor data.
         # Use `tensor()` in order to get a pointer to the tensor.
@@ -426,7 +428,7 @@ class PredictImage(object):
         if not isinstance(self.thresholds, dict):
             errmsg = f"thresholds error: {self.thresholds}"
             log.error(errmsg)
-            raise ValueError(errmsg)
+            return -2, errmsg
         img_post_obj = ImagePostProcess(thresh=self.thresholds, pc=0.005, cc=True)
         y_thre = img_post_obj.apply_all_thresholds(output_data[0])
         y_resized = img_post_obj.scale_masks(y_thre, img_pre_obj.croped_size[0])
@@ -434,7 +436,7 @@ class PredictImage(object):
                                                       (img_pre_obj.origin_size[1] - img_pre_obj.croped_size[1]) / 2,
                                                       epsilon=epsilon)
         log.debug(f"+++++++++++++++++++++++++++++all cost: {time.perf_counter() - t0}")
-        return contours
+        return 0, contours
 
 
 def get_doppler_point(contour, Shape, label, multicolor):
