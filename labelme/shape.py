@@ -55,6 +55,7 @@ class Shape(object):
         self.selected = False
         self.multicolor = None
         self.is_generated_by_ai = False
+        self._rect = None
 
         self._highlightIndex = None
         self._highlightMode = self.NEAR_VERTEX
@@ -74,10 +75,15 @@ class Shape(object):
             self.multicolor = multi_color
             Shape.multi_color_object = multi_color
 
+    @property
+    def rect(self):
+        return self._rect
+
     def close(self):
         if len(self.points) <= 2:
             logger.warn('Polygon should be created with points >2')
         self._closed = True
+        self._rect = ai.shape2rect(self)
 
     def addPoint(self, point):
         if self.points and point == self.points[0] and len(self.points) >= 3:
@@ -164,7 +170,6 @@ class Shape(object):
             return [-1, -1]
         else:
             return p
-
 
     def getAbbreviationInLabel(self):
         colon_index = 0

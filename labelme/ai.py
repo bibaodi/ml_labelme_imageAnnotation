@@ -478,4 +478,104 @@ def get_doppler_point(contour, Shape, label, multicolor):
     return s
 
 
+def shape2rect(shape):
+    try:
+        points = [[(qt_points.x(), qt_points.y())] for qt_points in shape.points]
+        p = np.array(points).astype(np.float32)
+        rect = cv2.boundingRect(p)
+    except Exception as e:
+        print(str(e))
+    return Rectangle(*rect)
 
+
+class Rectangle(object):
+    def __init__(self, x, y, w, h):
+        self._x = x
+        self._y = y
+        self._w = w
+        self._h = h
+
+    @property
+    def x(self):
+        return self._x
+
+    @property
+    def y(self):
+        return self._y
+
+    @property
+    def w(self):
+        return self._w
+
+    @property
+    def h(self):
+        return self._h
+
+    def overlap(self, rect2):
+        if (self.x > rect2.x + rect2.w) or (rect2.x > self.x + self.w):
+            return 0.0
+        if (self.y > rect2.y + rect2.h) or (rect2.y > self.y + self.h):
+            return 0.0
+        delta_x = min(self.x + self.w, rect2.x + rect2.w) - max(self.x, rect2.x)
+        delta_y = min(self.y + self.h, rect2.y + rect2.h) - max(self.y, rect2.y)
+        intersection = delta_x * delta_y
+        self_area = self.w * self.h
+        rect2_area = rect2.w * rect2.h
+        return intersection / (self_area + rect2_area - intersection)
+
+
+class Relation4AnnotaionAndAiPredict(object):
+    tn = 0
+    tp = 1
+    fn = 2
+    fp = 3
+
+
+def get_annotation_quality_info(shapes):
+    """
+    针对一张图片,对比标注与AI的预测, 得到四种情况:
+        没标注+没预测=TN; 没标注+预测=FP或漏标; 标注但是没预测=FN; 标注且预测=TP;
+    :param shapes: 图片中所有的shape的列表.
+    :return: 情况说明
+    """
+    avoid_repeat_process = []
+    key_target = "CA"
+    annotation = []
+    ai_prediction = []
+    has_annotaion = False
+    has_prediction = False
+    overlap_area = 0
+    for s in shapes:
+        if s.is_generated_by_ai:
+            ai_prediction.append(s)
+        else:
+            annotation.append(s)
+    for s in ai_prediction:
+        if key_target in s.label:
+            has_prediction = True
+            if s not in avoid_repeat_process:
+                avoid_repeat_process.append(s)
+            else:
+                continue
+            for s2 in annotation:
+                if s == s2:
+                    continue
+                if key_target in s2.label:
+                    has_annotaion = True
+                    if s2 not in avoid_repeat_process:
+                        avoid_repeat_process.append(s2)
+                    else:
+                        continue
+                    try:
+                        overlap_area = s.rect.overlap(s2.rect)
+                        print(f"over_lap is {inter_area}")
+                    except Exception as e:
+                        print(str(e))
+    if not has_annotaion and not has_prediction:
+        return Relation4AnnotaionAndAiPredict.tn
+    if overlap_area:
+        return Relation4AnnotaionAndAiPredict.tp
+
+
+
+    
