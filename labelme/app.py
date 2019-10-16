@@ -1531,8 +1531,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             epsilon = float(self._config['ai_config']['epsilon']) if self.ai_config['use_approximate'] else 0.0
             self.contours = None
             try:
-                ret, val = self.predictor.process_predict(self.imageData,
-                                                      self.ai_config['clahe_on_show_image'], epsilon)
+                ret, val = self.predictor.process_predict(self.imageData, True, epsilon)  # 因为模型训练均采用了均衡化处理, 所以所有的预测也支持均衡化, 与显示的逻辑分开
             except Exception as e:
                 self.errorMessage(u"AI预测异常", u"请修改AI配置参数\n" + str(e))
                 return False
