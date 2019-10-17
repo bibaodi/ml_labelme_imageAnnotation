@@ -467,6 +467,11 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.filedock.setFeatures(QtWidgets.QDockWidget.AllDockWidgetFeatures)
         self.filedock.setObjectName(u'Files')
         self.filedock.setWidget(fileListContainer)
+        self.predict_result_dock = QtWidgets.QDockWidget(u'AI预测结果', self)
+        self.predict_result_dock.setObjectName(u'predict_result')
+        self.predict_result_edit = QtWidgets.QTextEdit(u"开启AI识别后会显示识别与标注信息")
+        self.predict_result_edit.setReadOnly(True)
+        self.predict_result_dock.setWidget(self.predict_result_edit)
 
         self.zoomWidget = ZoomWidget()
         self.colorDialog = ColorDialog(parent=self)
@@ -494,6 +499,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.addDockWidget(Qt.RightDockWidgetArea, self.labelsdock)
         self.addDockWidget(Qt.RightDockWidgetArea, self.dock)
         self.addDockWidget(Qt.RightDockWidgetArea, self.filedock)
+        self.addDockWidget(Qt.RightDockWidgetArea, self.predict_result_dock)
 
         self.dockFeatures = (QtWidgets.QDockWidget.DockWidgetClosable |
                              QtWidgets.QDockWidget.DockWidgetFloatable)
@@ -1138,6 +1144,11 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.labelList.takeItem(self.labelList.row(item))
 
     def loadShapes(self, shapes):
+        if self.predictor:
+            quality_info = ai.get_annotation_quality_info(shapes)
+            self.predict_result_edit.setText(f"<斑块>标注信息提示: \n\t{quality_info[1]}")
+        else:
+            self.predict_result_edit.setText(f"开启AI识别后显示相关信息")
         for shape in shapes:
             self.addLabel(shape)
 

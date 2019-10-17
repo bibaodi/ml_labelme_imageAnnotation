@@ -525,10 +525,37 @@ class Rectangle(object):
 
 
 class Relation4AnnotaionAndAiPredict(object):
-    tn = 0
-    tp = 1
-    fn = 2
-    fp = 3
+    def __init__(self, overlap_area=0.0):
+        self._overlap_area = overlap_area
+
+    @property
+    def tn(self):
+        return (0, f"正确识别: 没有目标")
+
+    @property
+    def tp(self):
+        return (1, f"正确识别: 重合面积为{self._overlap_area*100:2.1f}%")
+
+    @property
+    def fn(self):
+        return (2, f"漏识别?")  # 漏识别
+
+    @property
+    def fp(self):
+        return (3, f"漏标注???")  # 漏标
+
+    @property
+    def fn_fp(self):
+        return (4, f"错误识别: 没有识别到正确的位置, 假阳性+假阴性")
+
+    @property
+    def tp_part_fp(self):
+        return (5, f"部分正确识别: 假阳性, 重合面积为{self._overlap_area*100:2.1f}%")  # 识别到多个, 不是全部都是TP, 存在FP
+
+    @property
+    def tp_part_fn(self):
+        return (6, f"部分正确识别: 假阴性, 重合面积为{self._overlap_area*100:2.1f}%")  # 识别到一个TP, 存在漏识别FN
+
 
 
 def get_annotation_quality_info(shapes):
@@ -538,44 +565,47 @@ def get_annotation_quality_info(shapes):
     :param shapes: 图片中所有的shape的列表.
     :return: 情况说明
     """
-    avoid_repeat_process = []
-    key_target = "CA"
+    key_target = "Plaque"
     annotation = []
     ai_prediction = []
-    has_annotaion = False
-    has_prediction = False
-    overlap_area = 0
     for s in shapes:
-        if s.is_generated_by_ai:
+        if s.is_generated_by_ai and key_target in s.label:
             ai_prediction.append(s)
-        else:
+        elif not s.is_generated_by_ai and key_target in s.label:
             annotation.append(s)
-    for s in ai_prediction:
-        if key_target in s.label:
-            has_prediction = True
-            if s not in avoid_repeat_process:
-                avoid_repeat_process.append(s)
+    count_ai, count_an = len(ai_prediction), len(annotation)
+    if count_ai == 0 and count_an == 0:
+        ret = Relation4AnnotaionAndAiPredict().tn
+    elif count_ai == 0 and count_an != 0:
+        ret = Relation4AnnotaionAndAiPredict().fn
+    elif count_ai != 0 and count_an == 0:
+        ret = Relation4AnnotaionAndAiPredict().fp
+    elif count_ai != 0 and count_an != 0:
+        if 1 == count_an and count_ai == 1:
+            overlap_area = ai_prediction[0].rect.overlap(annotation[0].rect)
+            if overlap_area:
+                ret = Relation4AnnotaionAndAiPredict(overlap_area).tp
             else:
-                continue
-            for s2 in annotation:
-                if s == s2:
-                    continue
-                if key_target in s2.label:
-                    has_annotaion = True
-                    if s2 not in avoid_repeat_process:
-                        avoid_repeat_process.append(s2)
-                    else:
-                        continue
-                    try:
-                        overlap_area = s.rect.overlap(s2.rect)
-                        print(f"over_lap is {inter_area}")
-                    except Exception as e:
-                        print(str(e))
-    if not has_annotaion and not has_prediction:
-        return Relation4AnnotaionAndAiPredict.tn
-    if overlap_area:
-        return Relation4AnnotaionAndAiPredict.tp
+                ret = Relation4AnnotaionAndAiPredict().fn_fp
+        if 1 == count_an and count_ai > 1:
+            overlap_area = 0.0
+            for s in ai_prediction:
+                overlap_area += annotation[0].rect.overlap(s.rect)
+            if overlap_area > 0.0:
+                ret = Relation4AnnotaionAndAiPredict(overlap_area).tp_part_fp
+            else:
+                ret = Relation4AnnotaionAndAiPredict().fn_fp
+        if 1 == count_ai and count_an > 1:
+            overlap_area = 0.0
+            for s in annotation:
+                overlap_area += ai_prediction[0].rect.overlap(s.rect)
+            if overlap_area > 0.0:
+                ret = Relation4AnnotaionAndAiPredict(overlap_area).tp_part_fn
+            else:
+                ret = Relation4AnnotaionAndAiPredict().fn_fp
+    return ret
 
 
 
-    
+
+
