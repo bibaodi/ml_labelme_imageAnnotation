@@ -446,10 +446,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             if self._config['sort_labels']:
                 self.uniqLabelList.sortItems()
         self.labelsdock = QtWidgets.QDockWidget(u'标签列表', self)
+        self.labelsdock.setFeatures(QtWidgets.QDockWidget.AllDockWidgetFeatures)
         self.labelsdock.setObjectName(u'Label List')
         self.labelsdock.setWidget(self.uniqLabelList)
 
         self.dock = QtWidgets.QDockWidget(u'多边形标签', self)
+        self.dock.setFeatures(QtWidgets.QDockWidget.NoDockWidgetFeatures)
         self.dock.setObjectName('Labels')
         self.dock.setWidget(self.labelListContainer)
 
@@ -462,6 +464,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         fileListContainer = QtWidgets.QWidget()
         fileListContainer.setLayout(filelistLayout)
         self.filedock = QtWidgets.QDockWidget(u'文件列表', self)
+        self.filedock.setFeatures(QtWidgets.QDockWidget.AllDockWidgetFeatures)
         self.filedock.setObjectName(u'Files')
         self.filedock.setWidget(fileListContainer)
 
@@ -491,7 +494,6 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.addDockWidget(Qt.RightDockWidgetArea, self.labelsdock)
         self.addDockWidget(Qt.RightDockWidgetArea, self.dock)
         self.addDockWidget(Qt.RightDockWidgetArea, self.filedock)
-        self.filedock.setFeatures(QtWidgets.QDockWidget.DockWidgetFloatable)
 
         self.dockFeatures = (QtWidgets.QDockWidget.DockWidgetClosable |
                              QtWidgets.QDockWidget.DockWidgetFloatable)
@@ -1138,6 +1140,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
     def loadShapes(self, shapes):
         for shape in shapes:
             self.addLabel(shape)
+
         for item, shape in self.labelList.itemsToShapes:
             item.setCheckState(Qt.Checked if Shape.show_all_polygon else Qt.Unchecked)
             for i in Shape.show_hide_labels:
