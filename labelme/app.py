@@ -661,6 +661,12 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             icon='apply', tip='将显示的图片应用均衡化处理后显示',
             checkable=False, enabled=False
         )
+        showHeatMapImage = action(
+            u'显示热图效果',
+            self.toggleHeatMap,
+            icon='apply', tip='将预测的效果显示为热图',
+            checkable=False, enabled=False
+        )
 
         ai_setting = action(
             u'设置',
@@ -765,7 +771,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                              changePolygonLine2Wide,
                              hideVertexes,
                              multiColorShape,
-                             usePredictionAsAnnotation, useAiApproximate, useAiAutoDoppler, useAiImageCLAHE),
+                             usePredictionAsAnnotation, useAiApproximate, useAiAutoDoppler, useAiImageCLAHE, showHeatMapImage),
         )
         self.menu_ai = QtWidgets.QMenu(u'AI')
         self.menu_play = QtWidgets.QMenu(u'播放')
@@ -796,7 +802,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             hotkeys[9], None))
         addActions(self.menus.menu_ai,
                    (useAiPredictor, useAiApproximate, useAiAutoDoppler, usePredictionAsAnnotation,
-                    useAiImageCLAHE, None, ai_setting, None))
+                    useAiImageCLAHE, showHeatMapImage, None, ai_setting, None))
         addActions(self.menus.menu_play, (openPrevImg, openNextImg, startAutoPlay, stopAutoPlay,
                                           timer_interval_setting, None))
         self.menus.file.aboutToShow.connect(self.updateFileMenu)
@@ -1394,15 +1400,29 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.reloadCurrentImg()
 
     def toggleAiApproximate(self):
+        if not self.ai_config['use_predictor']:
+            self.errorMessage(u"温馨提示", u"AI识别开启后, 按钮才能有效")
+            return
         self.ai_config['use_approximate'] = not self.ai_config['use_approximate']
         self.reloadCurrentImg()
 
     def toggleAiAutoDoppler(self):
+        if not self.ai_config['use_predictor']:
+            self.errorMessage(u"温馨提示", u"AI识别开启后, 按钮才能有效")
+            return
         self.ai_config['auto_doppler'] = not self.ai_config['auto_doppler']
         self.reloadCurrentImg()
 
     def toggleAiImageCLAHE(self):
         self.ai_config['clahe_on_show_image'] = not self.ai_config['clahe_on_show_image']
+        self.reloadCurrentImg()
+
+    def toggleHeatMap(self):
+        if not self.ai_config['use_predictor']:
+            self.errorMessage(u"温馨提示", u"AI识别开启后, 按钮才能有效")
+            return
+        self.ai_config['show_heatmap'] = not self.ai_config['show_heatmap']
+        self.togglePolygons(not self.ai_config['show_heatmap'])
         self.reloadCurrentImg()
 
     def toggleAiSetting(self):
@@ -1567,6 +1587,9 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             return False
         self.image = image
         self.filename = filename
+        if self.predictor and self.ai_config["show_heatmap"]:
+            image = QtGui.QImage.fromData(ai.imagedata_ndarray2binary(self.predictor.get_heatmap()))
+
         self.canvas.loadPixmap(QtGui.QPixmap.fromImage(image))
         if self.labelFile:
             self.loadLabels(self.labelFile.shapes)
