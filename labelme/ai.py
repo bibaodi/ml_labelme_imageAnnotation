@@ -19,7 +19,8 @@ ai_config = {
     "use_predictor": False,
     "use_approximate": True,
     "auto_doppler": False,
-    "clahe_on_show_image": False
+    "clahe_on_show_image": False,
+    "show_heatmap": False
 }
 ai_label_suffix = "-ai"
 human_label_tag = "humanLabeled"
@@ -382,6 +383,9 @@ class PredictImage(object):
         self.interpreter = None
         self.labellist = None
         self.thresholds = None
+        self.output_data = None
+        self.img_pre_obj = None
+        self.img_post_obj = None
         if self.model_file:
             self.interpreter = self.init_model(self.model_file)
             output_details = self.interpreter.get_output_details()
@@ -413,6 +417,7 @@ class PredictImage(object):
         # process image to fit model
         input_shape = input_details[0]['shape']  # [1,96,96,1]
         img_pre_obj = ImagePreProcess(image_data)
+        self.img_pre_obj = img_pre_obj
         img = img_pre_obj.process_image(do_clahe=do_clahe, model_input_size=input_shape[1])
         input_data = img
         try:
@@ -424,12 +429,17 @@ class PredictImage(object):
         # The function `get_tensor()` returns a copy of the tensor data.
         # Use `tensor()` in order to get a pointer to the tensor.
         output_data = interpreter.get_tensor(output_details[0]['index'])  # [1,96,96,4]
+        self.output_data = output_data
         log.debug(f"+++++++++++++++++++++++++++++ predict cost: {time.perf_counter() - t0}")
         if not isinstance(self.thresholds, dict):
             errmsg = f"thresholds error: {self.thresholds}"
             log.error(errmsg)
             return -2, errmsg
-        img_post_obj = ImagePostProcess(thresh=self.thresholds, pc=0.005, cc=True)
+        if not self.img_post_obj:
+            img_post_obj = ImagePostProcess(thresh=self.thresholds, pc=0.005, cc=True)
+            self.img_post_obj = img_post_obj
+        else:
+            img_post_obj = self.img_post_obj
         y_thre = img_post_obj.apply_all_thresholds(output_data[0])
         y_resized = img_post_obj.scale_masks(y_thre, img_pre_obj.croped_size[0])
         contours = img_post_obj.transfer_mask2contour(y_resized, labellist,
@@ -437,6 +447,36 @@ class PredictImage(object):
                                                       epsilon=epsilon)
         log.debug(f"+++++++++++++++++++++++++++++all cost: {time.perf_counter() - t0}")
         return 0, contours
+
+    def get_heatmap(self, target="Plaque"):
+        output_data = self.output_data
+        img_pre_obj = self.img_pre_obj
+
+        base_img = img_pre_obj.crop_image(img_pre_obj.image_origin)
+        base_img = cv2.cvtColor(base_img, cv2.COLOR_GRAY2BGR)
+        heatmap_image = base_img
+        if "Plaque" == target:
+            channel_index = -2
+        elif "CA" == target:
+            channel_index = 0
+        else:
+            channel_index = -1
+        try:
+            plaque_predict_data = output_data[0, :, :, channel_index]
+            plaque_predict_data[plaque_predict_data < 0.001] = 0
+            plaque_predict_thresholded = plaque_predict_data
+            plaque_predict_mask = resize(plaque_predict_thresholded, img_pre_obj.croped_size[0])
+            devided = np.max(plaque_predict_mask)
+            devided = 1 if 0 == devided else devided
+            plaque_predict_mask = (plaque_predict_mask / devided * 255).astype(np.uint8)
+            plaque_predict_heatmap = cv2.applyColorMap(plaque_predict_mask, cv2.COLORMAP_HOT)
+            plaque_predict_judge = plaque_predict_heatmap > 0
+            base_img[plaque_predict_judge] = 0
+            #heatmap_image = cv2.addWeighted(base_img, 0.5, plaque_predict_heatmap, 0.5, 125)
+            heatmap_image = cv2.add(plaque_predict_heatmap, base_img)
+        except Exception as e:
+            print(e)
+        return heatmap_image
 
 
 def get_doppler_point(contour, Shape, label, multicolor):
@@ -555,7 +595,6 @@ class Relation4AnnotaionAndAiPredict(object):
     @property
     def tp_part_fn(self):
         return (6, f"部分正确识别: 假阴性, 重合面积为{self._overlap_area*100:2.1f}%")  # 识别到一个TP, 存在漏识别FN
-
 
 
 def get_annotation_quality_info(shapes):
