@@ -263,6 +263,7 @@ class FunctionButtonModifyWindow(QtWidgets.QDialog):
 class AiParameterWindow(QtWidgets.QDialog):
     def __init__(self, config):
         super(AiParameterWindow, self).__init__()
+        self.model_is_plaque = False
         self.config = config
         #self.predictor = predictor
         self.initUI()
@@ -300,6 +301,8 @@ class AiParameterWindow(QtWidgets.QDialog):
 
     def initThresholdsUI(self, grid):
         str_ca, str_plaque, suffix = 'CA', 'Plaque', u'阈值'
+        thresh_ca = 0
+        thresh_plaque = 0
         for label_str, label_thresh in zip(self.config['labellist'], self.config['thresholds']):
             if 'background' in label_str:
                 continue
@@ -307,6 +310,8 @@ class AiParameterWindow(QtWidgets.QDialog):
                 thresh_ca = label_thresh
             elif str_plaque in label_str:
                 thresh_plaque = label_thresh
+        if thresh_ca * thresh_plaque > 0:
+            self.model_is_plaque = True
         label_threshold_ca = QtWidgets.QLabel(str_ca+suffix)
         label_threshold_plaque = QtWidgets.QLabel(str_plaque+suffix)
         self.spinbox_threshold_ca = self.createThresholdSpinbox()
@@ -318,6 +323,11 @@ class AiParameterWindow(QtWidgets.QDialog):
         grid.addWidget(self.spinbox_threshold_ca, 2, 1)
         grid.addWidget(label_threshold_plaque, 3, 0)
         grid.addWidget(self.spinbox_threshold_plaque, 3, 1)
+        if not self.model_is_plaque:
+            label_threshold_ca.setVisible(self.model_is_plaque)
+            label_threshold_plaque.setVisible(self.model_is_plaque)
+            self.spinbox_threshold_ca.setVisible(self.model_is_plaque)
+            self.spinbox_threshold_plaque.setVisible(self.model_is_plaque)
 
     def videofileButtonClicked(self):
         fname = QtWidgets.QFileDialog.getOpenFileName(self, 'TFLite模型文件', '', 'TFLite Files(*.tflite);;All Files(*.*)')
