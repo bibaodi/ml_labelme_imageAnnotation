@@ -36,7 +36,7 @@ class Shape(object):
     show_hide_labels = [
             [ai.ai_label_suffix],
             [ai.human_label_tag],
-            ['ASM', 'MSM', 'Vessel'],
+            [''],
         ]
     show_hide_global_state = {
         str(show_hide_labels[0]): True,
