@@ -59,5 +59,7 @@ ai_config:
   epsilon: 0.01
   model_desc_file: "plaq_v5.0_total.xml"
   model_file: "plaque7.0full191012.tflite"
-  labellist: ['颈动脉:ASM', '颈静脉:BP', '斑块:MSM', 'SCM', 'Vessel', '_background_']
-  thresholds: [0.5, 0.26, 0.1, 0.26, 05, 05]
+  #labellist: ['前斜角肌:ASM', '臂丛神经:BP', '中斜角肌:MSM', '胸锁乳突肌:SCM', '血管:Vessel', '_background_']
+  #thresholds: [0.5, 0.26, 0.1, 0.26, 05, 05]
+  labellist: ['颈动脉:CA', '颈静脉:JV', '斑块:Plaque', '_background_']
+  thresholds: [0.1, 0.26, 0.001, 0.26]
