@@ -1,0 +1,10 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<AiModel name="斑块1.Total.5.0" size="96" CLAHE="true" desc="plaque v5.0 with Plaque and NoPlaque annotation" version="500" updated_time="20190510">
+	<Detector threshold="0" input="input" output="mil_output/noisy_and" file="mil_nerve_detection_96_sep.pb"/>
+	<Locator input="input_1" output="conv2d_30/truediv" file="linknet_Plaque.V5.0.total.aug_0509_96.pb">
+		<Segment type="0" title="CA" threshold="0.6" />
+		<Segment type="-1" title="JV"  threshold="0.25" />
+		<Segment type="1" title="Plaque"  threshold="0.25" />
+		<Segment type="-1" title="Background" threshold="0.25" />
+	</Locator>
+</AiModel>
