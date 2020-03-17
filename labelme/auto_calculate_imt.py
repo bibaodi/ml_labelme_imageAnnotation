@@ -12,19 +12,22 @@ import cv2
 import matplotlib.pyplot as plt
 import numpy as np
 import scipy.signal
-def calculate_imt_edge_v001(sub_img: np.ndarray, edge_type:int):
+def calculate_imt_edge_v001(img_roi: np.ndarray, edge_type:int):
     """
     input:
-        sub_img: 原始图片中包含IMT的矩形区域
+        img_roi: 原始图片中包含IMT的ReginOfInterest矩形区域
         edge_type: 想要获取的轮廓的类型
     output:
         ndarray: imt的轮廓点集 
     """
-    #必须进行滤波，否则会导致曲线太曲折
-    sub_img_processesed = cv2.blur(sub_img, (15,5)) 
-    img = sub_img_processesed.astype(np.float32)
-    std_normal_dist_img = (img - np.mean(img) /np.std(img)) #standard normal distribution
-    vertical_middle_line = img[:, int(img.shape[1]/2)]
+    #考虑滤波，以优化效果? 目前来看blur效果不明显而且导致了第二个上升沿消失
+    img_roi_blured = img_roi #cv2.blur(img_roi, (15,5)) 
+    roi_height, roi_weight = img_roi.shape
+    img = img_roi_blured.astype(np.float32)
+    print(f"1.mean={np.mean(img):0.2f}; std={np.std(img):0.2f}; sum={np.sum(img):0.2f}")
+    std_normal_dist_img = ((img - np.mean(img)) /np.std(img)) #standard normal distribution
+    print(f"2. mean={np.mean(std_normal_dist_img):0.2f}; std={np.std(std_normal_dist_img):0.2f}; sum={np.sum(std_normal_dist_img):0.2f}")
+    vertical_middle_line = std_normal_dist_img[:, int(roi_weight/2)]
     conv_kernel_gradient = np.array([1, -1])
     conv_kernel_filter = np.array([0.1,0.4,0,0.4,0.1])
     vertical_middle_line_gradient = scipy.signal.convolve(vertical_middle_line, conv_kernel_gradient)
@@ -32,17 +35,17 @@ def calculate_imt_edge_v001(sub_img: np.ndarray, edge_type:int):
     # 从左到右对每条垂直线进行梯度计算
     thre_hi = 0.15
     thre_low = 0.0
-    intima_line = np.zeros(img.shape[1]) # 内膜内沿线
-    media_line = np.zeros(img.shape[1]) # 中膜外沿线
-    for i in range(img.shape[1]):
-        vertical_line = img[:, i]
+    intima_line = np.zeros(roi_weight) # 内膜内沿线
+    media_line = np.zeros(roi_weight) # 中膜外沿线
+    for i in range(roi_weight):
+        vertical_line = std_normal_dist_img[:, i]
         line_gradient = scipy.signal.convolve(vertical_line, conv_kernel_gradient, mode='same') 
 
-        line_gradient_cliped = line_gradient.clip(0.0, 0.4)
+        line_gradient_cliped = line_gradient #line_gradient.clip(0.0, 0.4)
 
         trigger = True # 初始化
         trigger_timer = 0 # 记录第几次上升沿，第一次为内膜内沿，第二次为中膜外沿（外膜内沿）
-        for j in range(img.shape[0]):
+        for j in range(roi_height):
             grad_value = line_gradient_cliped[j]
             if (grad_value > thre_hi and trigger):
                 line_gradient_cliped[j] = 1.0
@@ -55,8 +58,9 @@ def calculate_imt_edge_v001(sub_img: np.ndarray, edge_type:int):
             else:
                 if grad_value <= thre_low:
                     trigger = True
-                    line_gradient_cliped[j] = 0.0
-        img[:, i] = line_gradient_cliped
+                line_gradient_cliped[j] = 0.0
+        std_normal_dist_img[:, i] = line_gradient_cliped
+    #print(f"int={intima_line}; media={media_line}")
     #  过滤 intima_line, media_line
     intima_line_s = scipy.signal.convolve(intima_line, conv_kernel_filter, mode='same')
     media_line_s = scipy.signal.convolve(media_line, conv_kernel_filter, mode='same')
@@ -64,16 +68,21 @@ def calculate_imt_edge_v001(sub_img: np.ndarray, edge_type:int):
     intima_line2 = scipy.signal.filtfilt(b,a,intima_line_s)
     media_line2 = scipy.signal.filtfilt(b,a,media_line_s)
 ##
-    height = img.shape[0]
-    plt.subplot(331), plt.imshow(sub_img),plt.title('origin')
-    plt.subplot(332), plt.imshow(img), plt.title('filtered')
-    plt.subplot(333), plt.imshow(img,'gray'),plt.title('edge')
+    height = roi_height
+    std_normal_dist_img *=255 
+    contour_mask = cv2.cvtColor(std_normal_dist_img.astype(np.uint8), cv2.COLOR_GRAY2BGR)
+    contour_mask[..., 0] = 0
+    result_img = cv2.add(cv2.cvtColor(img_roi, cv2.COLOR_GRAY2BGR), contour_mask)
+    plt.subplot(331), plt.imshow(img_roi, 'gray'),plt.title('origin')
+    plt.subplot(332), plt.imshow(img_roi_blured, 'gray'), plt.title('filtered')
+    plt.subplot(333), plt.imshow(result_img), plt.title('diejia')
 
     plt.subplot(334), plt.plot(vertical_line,'r',line_gradient_cliped,'b'),plt.title('Project/Grad')
     plt.subplot(335), plt.plot(intima_line,'r',media_line,'b'),plt.ylim((height,0)),plt.title('intima/media')
     plt.subplot(336), plt.plot(intima_line_s, 'r', media_line_s, 'b'), plt.ylim((height, 0)), plt.title('intimaS/mediaS')
 
     plt.subplot(337), plt.plot(intima_line2, 'r', media_line2, 'b'), plt.ylim((height, 0)), plt.title('intima1/media1')
+    plt.show()
 ###
     if 2 == edge_type:
         return (intima_line2, media_line2)
@@ -84,7 +93,7 @@ def calculate_imt_edge_v001(sub_img: np.ndarray, edge_type:int):
 
 
 def test():
-    filename="IMT/IMT-RCA9.jpg"
+    filename="IMT/IMT-RCA7-bad.jpg"
     if not os.path.isfile(filename) or not os.path.exists(filename):
         print(f"file not exist:{filename}")
 
@@ -96,3 +105,6 @@ def test():
     #plt.subplot(332), plt.imshow(imt[0]), plt.title('filtered')
     #plt.subplot(333), plt.imshow(img,'gray'),plt.title('edge')
     plt.plot(imt[0],'r',imt[1],'b'),plt.ylim((im.shape[0],0)),plt.title('intima/media')
+
+if __name__ == "__main__":
+    test()
