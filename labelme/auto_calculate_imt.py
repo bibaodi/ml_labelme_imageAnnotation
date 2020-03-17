@@ -59,6 +59,7 @@ def calculate_imt_edge_v001(img_roi: np.ndarray, edge_type:int):
                 if grad_value <= thre_low:
                     trigger = True
                 line_gradient_cliped[j] = 0.0
+        #TODO 下面将原图进行再写,为了查看叠加效果的代码是可以去掉的.
         std_normal_dist_img[:, i] = line_gradient_cliped
     #print(f"int={intima_line}; media={media_line}")
     #  过滤 intima_line, media_line
@@ -67,12 +68,24 @@ def calculate_imt_edge_v001(img_roi: np.ndarray, edge_type:int):
     b, a = scipy.signal.butter(1, 0.1, 'lowpass')
     intima_line2 = scipy.signal.filtfilt(b,a,intima_line_s)
     media_line2 = scipy.signal.filtfilt(b,a,media_line_s)
+    #TODO 将intima 转化为opencv 的contours
 ##
     height = roi_height
     std_normal_dist_img *=255 
     contour_mask = cv2.cvtColor(std_normal_dist_img.astype(np.uint8), cv2.COLOR_GRAY2BGR)
     contour_mask[..., 0] = 0
     result_img = cv2.add(cv2.cvtColor(img_roi, cv2.COLOR_GRAY2BGR), contour_mask)
+
+    ret_img2 = np.zeros(img_roi.shape).astype(np.uint8)
+    for i , v in enumerate(intima_line):
+        #print(f"i={i}, v={v}")
+        ret_img2[int(v)][i] = 255
+    for i,v in enumerate(media_line):
+        ret_img2[int(v)][i] = 255
+    ret_img2_mask = cv2.cvtColor(ret_img2, cv2.COLOR_GRAY2BGR)
+    ret_img2_mask[..., 0] = 0
+    result_img2 = cv2.add(cv2.cvtColor(img_roi, cv2.COLOR_GRAY2BGR), ret_img2_mask)
+
     plt.subplot(331), plt.imshow(img_roi, 'gray'),plt.title('origin')
     plt.subplot(332), plt.imshow(img_roi_blured, 'gray'), plt.title('filtered')
     plt.subplot(333), plt.imshow(result_img), plt.title('diejia')
@@ -82,6 +95,93 @@ def calculate_imt_edge_v001(img_roi: np.ndarray, edge_type:int):
     plt.subplot(336), plt.plot(intima_line_s, 'r', media_line_s, 'b'), plt.ylim((height, 0)), plt.title('intimaS/mediaS')
 
     plt.subplot(337), plt.plot(intima_line2, 'r', media_line2, 'b'), plt.ylim((height, 0)), plt.title('intima1/media1')
+    plt.subplot(338), plt.imshow(result_img2), plt.title('diejia2')
+    plt.show()
+###
+    if 2 == edge_type:
+        return (intima_line2, media_line2)
+    elif 1 == edge_type:
+        return (intima_line_s, media_line_s)
+    else:
+        return (intima_line, media_line)
+
+
+def calculate_imt_edge_v002(img_roi: np.ndarray, edge_type:int):
+    """
+    input:
+        img_roi: 原始图片中包含IMT的ReginOfInterest矩形区域
+        edge_type: 想要获取的轮廓的类型
+    output:
+        ndarray: imt的轮廓点集 
+    """
+    #考虑滤波，以优化效果? 目前来看blur效果不明显而且导致了第二个上升沿消失
+    img_roi_blured = img_roi #cv2.blur(img_roi, (15,5)) 
+    roi_height, roi_weight = img_roi.shape
+    img = img_roi_blured.astype(np.float32)
+    print(f"1.mean={np.mean(img):0.2f}; std={np.std(img):0.2f}; sum={np.sum(img):0.2f}")
+    std_normal_dist_img = ((img - np.mean(img)) /np.std(img)) #standard normal distribution
+    print(f"2. mean={np.mean(std_normal_dist_img):0.2f}; std={np.std(std_normal_dist_img):0.2f}; sum={np.sum(std_normal_dist_img):0.2f}")
+    vertical_middle_line = std_normal_dist_img[:, int(roi_weight/2)]
+    conv_kernel_gradient = np.array([1, -1])
+    conv_kernel_filter = np.array([0.1,0.4,0,0.4,0.1])
+    vertical_middle_line_gradient = scipy.signal.convolve(vertical_middle_line, conv_kernel_gradient)
+    
+    # 从左到右对每条垂直线进行梯度计算
+    thre_hi = 0.15
+    thre_low = 0.0
+    intima_line = np.zeros(roi_weight) # 内膜内沿线
+    media_line = np.zeros(roi_weight) # 中膜外沿线
+    for i in range(roi_weight):
+        vertical_line = std_normal_dist_img[:, i]
+        line_gradient = scipy.signal.convolve(vertical_line, conv_kernel_gradient, mode='same') 
+
+        line_gradient_cliped = line_gradient #line_gradient.clip(0.0, 0.4)
+
+        trigger = True # 初始化
+        trigger_timer = 0 # 记录第几次上升沿，第一次为内膜内沿，第二次为中膜外沿（外膜内沿）
+        for j in range(roi_height):
+            grad_value = line_gradient_cliped[j]
+            if (grad_value > thre_hi and trigger):
+                line_gradient_cliped[j] = 1.0
+                trigger = False
+                if 0 == trigger_timer:
+                    intima_line[i] = j
+                elif 1 == trigger_timer:
+                    media_line[i] = j
+                trigger_timer += 1
+            else:
+                if grad_value <= thre_low:
+                    trigger = True
+                line_gradient_cliped[j] = 0.0
+    #  过滤 intima_line, media_line
+    intima_line_s = scipy.signal.convolve(intima_line, conv_kernel_filter, mode='same')
+    media_line_s = scipy.signal.convolve(media_line, conv_kernel_filter, mode='same')
+    b, a = scipy.signal.butter(1, 0.1, 'lowpass')
+    intima_line2 = scipy.signal.filtfilt(b,a,intima_line_s)
+    media_line2 = scipy.signal.filtfilt(b,a,media_line_s)
+    #TODO 将intima 转化为opencv 的contours
+##
+    height = roi_height
+    
+    ret_img2 = np.zeros(img_roi.shape).astype(np.uint8)
+    for i , v in enumerate(intima_line):
+        #print(f"i={i}, v={v}")
+        ret_img2[int(v)][i] = 255
+    for i,v in enumerate(media_line):
+        ret_img2[int(v)][i] = 255
+    ret_img2_mask = cv2.cvtColor(ret_img2, cv2.COLOR_GRAY2BGR)
+    ret_img2_mask[..., 0] = 0
+    result_img2 = cv2.add(cv2.cvtColor(img_roi, cv2.COLOR_GRAY2BGR), ret_img2_mask)
+
+    plt.subplot(331), plt.imshow(img_roi, 'gray'),plt.title('origin')
+    plt.subplot(332), plt.imshow(img_roi_blured, 'gray'), plt.title('filtered')
+
+    plt.subplot(334), plt.plot(vertical_line,'r',line_gradient_cliped,'b'),plt.title('Project/Grad')
+    plt.subplot(335), plt.plot(intima_line,'r',media_line,'b'),plt.ylim((height,0)),plt.title('intima/media')
+    plt.subplot(336), plt.plot(intima_line_s, 'r', media_line_s, 'b'), plt.ylim((height, 0)), plt.title('intimaS/mediaS')
+
+    plt.subplot(337), plt.plot(intima_line2, 'r', media_line2, 'b'), plt.ylim((height, 0)), plt.title('intima1/media1')
+    plt.subplot(338), plt.imshow(result_img2), plt.title('diejia-')
     plt.show()
 ###
     if 2 == edge_type:
@@ -98,7 +198,7 @@ def test():
         print(f"file not exist:{filename}")
 
     im = cv2.imread(filename, cv2.IMREAD_GRAYSCALE)
-    imt = calculate_imt_edge_v001(im, 0)
+    imt = calculate_imt_edge_v002(im, 0)
 
     plt.title('origin')
     plt.imshow(im)
