@@ -113,6 +113,7 @@ def calculate_imt_edge_v002_debug(img_roi: np.ndarray, edge_type:int):
         edge_type: 想要获取的轮廓的类型
     output:
         list of ndarry: imt的两条像素线(intima, media)
+        int: 最大厚度的像素数量 
     """
     #考虑滤波，以优化效果? 目前来看blur效果不明显而且导致了第二个上升沿消失
     img_roi_blured = img_roi #cv2.blur(img_roi, (15,5)) 
@@ -186,7 +187,7 @@ def calculate_imt_edge_v002_debug(img_roi: np.ndarray, edge_type:int):
     intima_line2 = scipy.signal.filtfilt(b,a,intima_line_s)
     media_line2 = scipy.signal.filtfilt(b,a,media_line_s)
     #TODO 将intima 转化为opencv 的contours
-##--for-debug
+    ##--for-debug
     height = roi_height
     
     ret_img2 = np.zeros(img_roi.shape).astype(np.uint8)
@@ -210,7 +211,7 @@ def calculate_imt_edge_v002_debug(img_roi: np.ndarray, edge_type:int):
     plt.subplot(337), plt.plot(intima_line2, 'r', media_line2, 'b'), plt.ylim((height, 0)), plt.title('intima1/media1')
     plt.subplot(338), plt.imshow(result_img2), plt.title('diejia-')
     plt.show()
-###--for-debug-end
+    ###--for-debug-end
     if 2 == edge_type:
         return (intima_line2, media_line2)
     elif 1 == edge_type:
@@ -226,6 +227,7 @@ def calculate_imt_edge_v002(img_roi: np.ndarray):
         img_roi: 原始图片中包含IMT的ReginOfInterest矩形区域
     output:
         list of ndarry: imt的两条像素线(intima, media)
+        int: 最大垂直距离(像素数)
     """
     #考虑滤波，以优化效果? 目前来看blur效果不明显而且导致了第二个上升沿消失
     img_roi_blured = img_roi #cv2.blur(img_roi, (15,5)) 
@@ -265,23 +267,44 @@ def calculate_imt_edge_v002(img_roi: np.ndarray):
                 if grad_value <= thre_low:
                     trigger = True
                 line_gradient_cliped[j] = 0.0
+
+    def remove_wrong_value(line):
+        """
+        这个方法只能将错误的点尽量拉回平均位置, 但是这种点其实应该算为错误, 完全不考虑, 但是当前的方法只是将此不断磨平, 向均值靠近而已.
+        >使用卷积其实也不行, 因为这种错误的点一旦连续较多, 那么会直接对卷积造成干扰, 实际这种干扰是应该在卷积中去掉的, 但是卷积只能去掉噪声但是不能去掉错误.
+        >这个问题的原罪是, 初始的线条就导致的这个错误.需要从根上去掉. 而不是在这里去掉.
+        """
+        _mean = np.mean(line)
+        _std = np.std(line)
+        print(f"_mean={_mean}, std={_std}")
+        print(f"line50-90={line[50:90]}")
+        _max1 = abs(np.max(line) - _mean)
+        _max2 = abs(np.min(line) - _mean)
+        if max(_max1, _max2) > _std and _std > 2:
+            line[(abs(line - _mean) > _std)] = _mean
+            return remove_wrong_value(line)
+        return line
+
+    intima_line = remove_wrong_value(intima_line)
+    media_line = remove_wrong_value(media_line)
     def line2coordinate(lines:list):
         imt_contour = []
+        _max = 0
         for i , v in enumerate(lines[0]):
-            x1 = int(v)
-            x2 = int(lines[1][i])
-            y = i
-            imt_contour.append(np.array([(x1, y)]))
-            imt_contour.append(np.array([(x2, y)]))
-        return np.array(imt_contour)
+            y1 = int(v)
+            y2 = int(lines[1][i])
+            x = i
+            _max = _max if _max > (abs(y1-y2)) else abs(y1-y2)
+            imt_contour.append(np.array([(x, y1)]))
+            imt_contour.append(np.array([(x, y2)]))
+        return np.array(imt_contour), _max
     
     #平滑曲线 intima_line, media_line
     b, a = scipy.signal.butter(1, 0.1, 'lowpass')
     intima_line = scipy.signal.filtfilt(b,a,intima_line)
     media_line = scipy.signal.filtfilt(b,a,media_line)
-    intima_contour = line2coordinate([intima_line, media_line])
 
-    return intima_contour
+    return line2coordinate([intima_line, media_line])
 
 
 def test():
@@ -290,16 +313,16 @@ def test():
         print(f"file not exist:{filename}")
 
     im = cv2.imread(filename, cv2.IMREAD_GRAYSCALE)
-    imt = calculate_imt_edge_v002(im)
+    imt, imt_thickness = calculate_imt_edge_v002(im)
 
     plt.title('origin')
-    print(f"img.shape: {im.shape} imt: {imt.shape}")
+    print(f"img.shape: {im.shape} imt: {imt.shape}, thickness={imt_thickness}")
     def draw_imt2img(img, imt):
         img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
         for point in imt:
             x = point[0][0]
             y = point[0][1]
-            img[x][y] = (255, 0, 255)
+            img[y][x] = (255, 0, 255)
         return img
     out_img = draw_imt2img(im, imt)
     #out_img = cv2.drawContours(image=cv2.cvtColor(im, cv2.COLOR_GRAY2BGR), contours=[np.array(imt)], contourIdx=0, color=(255, 0, 0), thickness=1)
