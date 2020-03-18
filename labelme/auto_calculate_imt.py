@@ -112,7 +112,7 @@ def calculate_imt_edge_v002(img_roi: np.ndarray, edge_type:int):
         img_roi: 原始图片中包含IMT的ReginOfInterest矩形区域
         edge_type: 想要获取的轮廓的类型
     output:
-        ndarray: imt的轮廓点集 
+        list of ndarry: imt的两条像素线(intima, media)
     """
     #考虑滤波，以优化效果? 目前来看blur效果不明显而且导致了第二个上升沿消失
     img_roi_blured = img_roi #cv2.blur(img_roi, (15,5)) 
@@ -153,6 +153,19 @@ def calculate_imt_edge_v002(img_roi: np.ndarray, edge_type:int):
                 if grad_value <= thre_low:
                     trigger = True
                 line_gradient_cliped[j] = 0.0
+    def line2contour(lines:list):
+        imt_contour = []
+        for i , v in enumerate(lines[0]):
+            imt_contour.append(np.array([(i, int(v))]))
+            imt_contour.append(np.array([(i, int(lines[1][i]))]))
+        return np.array(imt_contour)
+    intima_contour = line2contour([intima_line, media_line])
+        #print(f"contour.shape={intima_contour[i].shape}")
+    outimg = cv2.drawContours(image=cv2.cvtColor(img_roi, cv2.COLOR_GRAY2BGR), contours=[np.array(intima_contour)], contourIdx=0, color=(255, 0, 0), thickness=1)
+    #_, contours, hierarchy = cv2.findContours(
+    #    outimg, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
+    #print(f"new contours len={len(contours)}")
+    
     #  过滤 intima_line, media_line
     intima_line_s = scipy.signal.convolve(intima_line, conv_kernel_filter, mode='same')
     media_line_s = scipy.signal.convolve(media_line, conv_kernel_filter, mode='same')
@@ -160,7 +173,7 @@ def calculate_imt_edge_v002(img_roi: np.ndarray, edge_type:int):
     intima_line2 = scipy.signal.filtfilt(b,a,intima_line_s)
     media_line2 = scipy.signal.filtfilt(b,a,media_line_s)
     #TODO 将intima 转化为opencv 的contours
-##
+##--for-debug
     height = roi_height
     
     ret_img2 = np.zeros(img_roi.shape).astype(np.uint8)
@@ -174,7 +187,7 @@ def calculate_imt_edge_v002(img_roi: np.ndarray, edge_type:int):
     result_img2 = cv2.add(cv2.cvtColor(img_roi, cv2.COLOR_GRAY2BGR), ret_img2_mask)
 
     plt.subplot(331), plt.imshow(img_roi, 'gray'),plt.title('origin')
-    plt.subplot(332), plt.imshow(img_roi_blured, 'gray'), plt.title('filtered')
+    plt.subplot(332), plt.imshow(outimg), plt.title('filtered')
 
     plt.subplot(334), plt.plot(vertical_line,'r',line_gradient_cliped,'b'),plt.title('Project/Grad')
     plt.subplot(335), plt.plot(intima_line,'r',media_line,'b'),plt.ylim((height,0)),plt.title('intima/media')
@@ -183,7 +196,7 @@ def calculate_imt_edge_v002(img_roi: np.ndarray, edge_type:int):
     plt.subplot(337), plt.plot(intima_line2, 'r', media_line2, 'b'), plt.ylim((height, 0)), plt.title('intima1/media1')
     plt.subplot(338), plt.imshow(result_img2), plt.title('diejia-')
     plt.show()
-###
+###--for-debug-end
     if 2 == edge_type:
         return (intima_line2, media_line2)
     elif 1 == edge_type:
