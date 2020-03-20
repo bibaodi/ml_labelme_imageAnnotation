@@ -280,6 +280,22 @@ def get_model_files_path(model_files):
         model_files[i] = x if valid_str(x) and abs_exist_path(x) else os.path.join(model_path, x)
     return model_files
 
+def transfer_mask_from_1d_to_nd(mask_1d, label_dict):
+    """
+    make mask from 1d(96,96) to nd (96, 96, n)
+    """
+    for i in range(4):
+        print(f"count for {i}={np.sum(mask_1d==i)}")
+    ct = 0
+    log.debug(f"transfer_mask_from_1d_to_nd: mask_1d.shape={mask_1d.shape}")
+    mask_nd = np.zeros(mask_1d.shape[:2] + (len(label_dict), ),
+                    dtype=np.uint8)  
+    for (key, val) in label_dict.items():  
+        if key != 'UncertainZone':
+            mask_nd[mask_1d == val, ct] = 1
+            ct += 1
+    return mask_nd
+
 
 class ImagePostProcess(object):
     def __init__(self, thresh: dict=None, pc: float=None, cc: bool=None):
@@ -355,11 +371,12 @@ class ImagePostProcess(object):
             dict: The dict is all labels and contours, each label contain a list to contours
         """
         d = {key: [] for key in labels}
-        log.info(f"masks={masks.shape}")
+        log.debug(f"transfer_mask2contour: masks={masks.shape}")
         for i, label in enumerate(labels):
+            log.info(f"transfer_mask2contour: order={i, label}")
             if self.background in label:
                 continue
-            _, contours, _ = cv2.findContours(masks[:, :, i].astype(np.uint8), cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
+            _, contours, _ = cv2.findContours(masks[:, :, i].astype(np.uint8), cv2.RETR_TREE, cv2.CHAIN_APPROX_TC89_KCOS)
             for contour in contours:
                 if epsilon > 0:
                     eps = epsilon * cv2.arcLength(contour, True)
@@ -441,7 +458,11 @@ class PredictImage(object):
             self.img_post_obj = img_post_obj
         else:
             img_post_obj = self.img_post_obj
-
+        ##for softmax-begin
+        label_dict = {k: labellist.index(k) for k in labellist}
+        log.debug(f'use softmax!\nmodel_label_names:{label_dict}')
+        output_data = transfer_mask_from_1d_to_nd(np.argmax(output_data, axis=-1), label_dict)
+        ##for softmax-end
         y_thre = img_post_obj.apply_all_thresholds(output_data)
         y_resized = img_post_obj.scale_masks(y_thre, img_pre_obj.croped_size[0])
         contours = img_post_obj.transfer_mask2contour(y_resized, labellist,
