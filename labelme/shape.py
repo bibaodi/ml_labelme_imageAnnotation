@@ -2,7 +2,7 @@ from qtpy import QtGui
 from qtpy import QtCore
 from labelme.lib import distance
 from labelme import logger
-from polylabel import polylabel
+import polylabel
 from labelme import ai
 # TODO(unknown):
 # - [opt] Store paths instead of creating new ones at each paint.
