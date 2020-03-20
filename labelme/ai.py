@@ -428,8 +428,9 @@ class PredictImage(object):
         interpreter.invoke()
         # The function `get_tensor()` returns a copy of the tensor data.
         # Use `tensor()` in order to get a pointer to the tensor.
-        output_data = interpreter.get_tensor(output_details[0]['index'])  # [1,96,96,4]
+        output_data = interpreter.get_tensor(output_details[0]['index'])[0]  # [1,96,96,4]
         self.output_data = output_data
+
         log.debug(f"+++++++++++++++++++++++++++++ predict cost: {time.perf_counter() - t0}")
         if not isinstance(self.thresholds, dict):
             errmsg = f"thresholds error: {self.thresholds}"
@@ -440,7 +441,8 @@ class PredictImage(object):
             self.img_post_obj = img_post_obj
         else:
             img_post_obj = self.img_post_obj
-        y_thre = img_post_obj.apply_all_thresholds(output_data[0])
+
+        y_thre = img_post_obj.apply_all_thresholds(output_data)
         y_resized = img_post_obj.scale_masks(y_thre, img_pre_obj.croped_size[0])
         contours = img_post_obj.transfer_mask2contour(y_resized, labellist,
                                                       (img_pre_obj.origin_size[1] - img_pre_obj.croped_size[1]) / 2,
@@ -462,7 +464,7 @@ class PredictImage(object):
         else:
             channel_index = -1
         try:
-            plaque_predict_data = output_data[0, :, :, channel_index]
+            plaque_predict_data = output_data[:, :, channel_index]
             plaque_predict_data[plaque_predict_data < 0.001] = 0
             plaque_predict_thresholded = plaque_predict_data
             plaque_predict_mask = resize(plaque_predict_thresholded, img_pre_obj.croped_size[0])
@@ -595,6 +597,10 @@ class Relation4AnnotaionAndAiPredict(object):
     @property
     def tp_part_fn(self):
         return (6, f"部分正确识别: 假阴性, 重合面积为{self._overlap_area*100:2.1f}%")  # 识别到一个TP, 存在漏识别FN
+    
+    @property
+    def default(self):
+        return (999, f"无意义")
 
 
 def get_annotation_quality_info(shapes):
@@ -642,7 +648,7 @@ def get_annotation_quality_info(shapes):
                 ret = Relation4AnnotaionAndAiPredict(overlap_area).tp_part_fn
             else:
                 ret = Relation4AnnotaionAndAiPredict().fn_fp
-    return ret
+    return Relation4AnnotaionAndAiPredict().default
 
 
 
