@@ -40,12 +40,12 @@ def calculate_imt_edge_v001(img_roi: np.ndarray, edge_type:int):
     """
     #考虑滤波，以优化效果? 目前来看blur效果不明显而且导致了第二个上升沿消失
     img_roi_blured = img_roi #cv2.blur(img_roi, (15,5))
-    roi_height, roi_weight = img_roi.shape
+    roi_height, roi_width = img_roi.shape
     img = img_roi_blured.astype(np.float32)
     print(f"1.mean={np.mean(img):0.2f}; std={np.std(img):0.2f}; sum={np.sum(img):0.2f}")
     std_normal_dist_img = ((img - np.mean(img)) /np.std(img)) #standard normal distribution
     print(f"2. mean={np.mean(std_normal_dist_img):0.2f}; std={np.std(std_normal_dist_img):0.2f}; sum={np.sum(std_normal_dist_img):0.2f}")
-    vertical_middle_line = std_normal_dist_img[:, int(roi_weight/2)]
+    vertical_middle_line = std_normal_dist_img[:, int(roi_width/2)]
     conv_kernel_gradient = np.array([1, -1])
     conv_kernel_filter = np.array([0.1,0.4,0,0.4,0.1])
     vertical_middle_line_gradient = scipy.signal.convolve(vertical_middle_line, conv_kernel_gradient)
@@ -53,9 +53,9 @@ def calculate_imt_edge_v001(img_roi: np.ndarray, edge_type:int):
     # 从左到右对每条垂直线进行梯度计算
     thre_hi = 0.15
     thre_low = 0.0
-    intima_line = np.zeros(roi_weight) # 内膜内沿线
-    media_line = np.zeros(roi_weight) # 中膜外沿线
-    for i in range(roi_weight):
+    intima_line = np.zeros(roi_width) # 内膜内沿线
+    media_line = np.zeros(roi_width) # 中膜外沿线
+    for i in range(roi_width):
         vertical_line = std_normal_dist_img[:, i]
         line_gradient = scipy.signal.convolve(vertical_line, conv_kernel_gradient, mode='same')
 
@@ -135,12 +135,12 @@ def calculate_imt_edge_v002_debug(img_roi: np.ndarray, edge_type:int):
     """
     #考虑滤波，以优化效果? 目前来看blur效果不明显而且导致了第二个上升沿消失
     img_roi_blured = img_roi #cv2.blur(img_roi, (15,5))
-    roi_height, roi_weight = img_roi.shape
+    roi_height, roi_width = img_roi.shape
     img = img_roi_blured.astype(np.float32)
     print(f"1.mean={np.mean(img):0.2f}; std={np.std(img):0.2f}; sum={np.sum(img):0.2f}")
     std_normal_dist_img = ((img - np.mean(img)) /np.std(img)) #standard normal distribution
     print(f"2. mean={np.mean(std_normal_dist_img):0.2f}; std={np.std(std_normal_dist_img):0.2f}; sum={np.sum(std_normal_dist_img):0.2f}")
-    vertical_middle_line = std_normal_dist_img[:, int(roi_weight/2)]
+    vertical_middle_line = std_normal_dist_img[:, int(roi_width/2)]
     conv_kernel_gradient = np.array([1, -1])
     conv_kernel_filter = np.array([0.1,0.4,0,0.4,0.1])
     vertical_middle_line_gradient = scipy.signal.convolve(vertical_middle_line, conv_kernel_gradient)
@@ -148,9 +148,9 @@ def calculate_imt_edge_v002_debug(img_roi: np.ndarray, edge_type:int):
     # 从左到右对每条垂直线进行梯度计算
     thre_hi = 0.15
     thre_low = 0.0
-    intima_line = np.zeros(roi_weight) # 内膜内沿线
-    media_line = np.zeros(roi_weight) # 中膜外沿线
-    for i in range(roi_weight):
+    intima_line = np.zeros(roi_width) # 内膜内沿线
+    media_line = np.zeros(roi_width) # 中膜外沿线
+    for i in range(roi_width):
         vertical_line = std_normal_dist_img[:, i]
         line_gradient = scipy.signal.convolve(vertical_line, conv_kernel_gradient, mode='same')
 
@@ -268,12 +268,14 @@ def line2contour(lines:list):
     return np.array(imt_contour), _max
 
 
-def points2coordinates(points: list):
+def points2coordinates(points: list, drop_zero: bool=False):
     """
         points 2 coordinates
     """
     coordinates = []
     for c, r in enumerate(points):
+        if drop_zero and 0 == r:
+            continue
         coordinates.append((c, r))
     return np.array(coordinates).astype(np.float32)
 
@@ -290,12 +292,12 @@ def calculate_imt_edge_v002(img_roi: np.ndarray):
     """
     #考虑滤波，以优化效果? 目前来看blur效果不明显而且导致了第二个上升沿消失
     img_roi_blured = img_roi #cv2.blur(img_roi, (15,5))
-    roi_height, roi_weight = img_roi.shape
+    roi_height, roi_width = img_roi.shape
     img = img_roi_blured.astype(np.float32)
     print(f"1.mean={np.mean(img):0.2f}; std={np.std(img):0.2f}; sum={np.sum(img):0.2f}")
     std_normal_dist_img = ((img - np.mean(img)) /np.std(img)) #standard normal distribution
     print(f"2. mean={np.mean(std_normal_dist_img):0.2f}; std={np.std(std_normal_dist_img):0.2f}; sum={np.sum(std_normal_dist_img):0.2f}")
-    vertical_middle_line = std_normal_dist_img[:, int(roi_weight/2)]
+    vertical_middle_line = std_normal_dist_img[:, int(roi_width/2)]
     conv_kernel_gradient = np.array([1, -1])
     conv_kernel_filter = np.array([0.1,0.4,0,0.4,0.1])
     vertical_middle_line_gradient = scipy.signal.convolve(vertical_middle_line, conv_kernel_gradient)
@@ -303,9 +305,9 @@ def calculate_imt_edge_v002(img_roi: np.ndarray):
     # 从左到右对每条垂直线进行梯度计算
     thre_hi = 0.15
     thre_low = 0.0
-    intima_line = np.zeros(roi_weight) # 内膜内沿线
-    media_line = np.zeros(roi_weight) # 中膜外沿线
-    for i in range(roi_weight):
+    intima_line = np.zeros(roi_width) # 内膜内沿线
+    media_line = np.zeros(roi_width) # 中膜外沿线
+    for i in range(roi_width):
         vertical_line = std_normal_dist_img[:, i]
         line_gradient = scipy.signal.convolve(vertical_line, conv_kernel_gradient, mode='same')
         line_gradient_cliped = line_gradient #line_gradient.clip(0.0, 0.4)
@@ -360,21 +362,21 @@ def calculate_imt_edge_v003(img_roi: np.ndarray):
     """
     #考虑滤波，以优化效果? 目前来看blur效果不明显而且导致了第二个上升沿消失
     img_roi_blured = img_roi #cv2.blur(img_roi, (15,5))
-    roi_height, roi_weight = img_roi.shape
+    roi_height, roi_width = img_roi.shape
     img = img_roi_blured.astype(np.float32)
     print(f"1.mean={np.mean(img):0.2f}; std={np.std(img):0.2f}; sum={np.sum(img):0.2f}")
     std_normal_dist_img = ((img - np.mean(img)) /np.std(img)) #standard normal distribution
     print(f"2. mean={np.mean(std_normal_dist_img):0.2f}; std={np.std(std_normal_dist_img):0.2f}; sum={np.sum(std_normal_dist_img):0.2f}")
-    vertical_middle_line = std_normal_dist_img[:, int(roi_weight/2)]
+    vertical_middle_line = std_normal_dist_img[:, int(roi_width/2)]
     conv_kernel_gradient = np.array([1, -1])
     vertical_middle_line_gradient = scipy.signal.convolve(vertical_middle_line, conv_kernel_gradient)
 
     # 从左到右对每条垂直线进行梯度计算
     thre_hi = 0.15
     thre_low = 0.0
-    intima_line = np.zeros(roi_weight) # 内膜内沿线
-    media_line = np.zeros(roi_weight) # 中膜外沿线
-    for i in range(roi_weight):
+    intima_line = np.zeros(roi_width) # 内膜内沿线
+    media_line = np.zeros(roi_width) # 中膜外沿线
+    for i in range(roi_width):
         vertical_line = std_normal_dist_img[:, i]
         line_gradient = scipy.signal.convolve(vertical_line, conv_kernel_gradient, mode='same')
 
@@ -440,21 +442,21 @@ def calculate_imt_edge_v004(img_roi: np.ndarray):
     clahe = cv2.createCLAHE(clipLimit=1.5, tileGridSize=(7, 7))
     img_roi_blured = clahe.apply(img_roi)
     img_roi_blured = cv2.bilateralFilter(img_roi_blured,9,75,75)
-    roi_height, roi_weight = img_roi.shape
+    roi_height, roi_width = img_roi.shape
     img = img_roi_blured.astype(np.float32)
     print(f"1.mean={np.mean(img):0.2f}; std={np.std(img):0.2f}; sum={np.sum(img):0.2f}")
     std_normal_dist_img = ((img - np.mean(img)) /np.std(img)) #standard normal distribution
     print(f"2. mean={np.mean(std_normal_dist_img):0.2f}; std={np.std(std_normal_dist_img):0.2f}; sum={np.sum(std_normal_dist_img):0.2f}")
-    vertical_middle_line = std_normal_dist_img[:, int(roi_weight/2)]
+    vertical_middle_line = std_normal_dist_img[:, int(roi_width/2)]
     conv_kernel_gradient = np.array([1, -1])
     vertical_middle_line_gradient = scipy.signal.convolve(vertical_middle_line, conv_kernel_gradient)
 
     # 从左到右对每条垂直线进行梯度计算
     thre_hi = 0.15
     thre_low = 0.0
-    intima_line = np.zeros(roi_weight) # 内膜内沿线
-    media_line = np.zeros(roi_weight) # 中膜外沿线
-    for i in range(roi_weight):
+    intima_line = np.zeros(roi_width) # 内膜内沿线
+    media_line = np.zeros(roi_width) # 中膜外沿线
+    for i in range(roi_width):
         vertical_line = std_normal_dist_img[:, i]
         line_gradient = scipy.signal.convolve(vertical_line, conv_kernel_gradient, mode='same')
 
@@ -493,8 +495,8 @@ def calculate_imt_edge_v004(img_roi: np.ndarray):
         for points in point_sets:
             [vx,vy,x,y] = cv2.fitLine(points, cv2.DIST_L2, 0, 0.1 , 0.1)
             lefty = int((-x*vy/vx) + y)
-            righty = int(((roi_weight-x)*vy/vx)+y)
-            line = ((roi_weight-1,righty),(0,lefty))
+            righty = int(((roi_width-x)*vy/vx)+y)
+            line = ((roi_width-1,righty),(0,lefty))
             fitlines.append(line)
         return fitlines
     fitlines = get_fitlines([intima_points, media_points])
@@ -525,7 +527,142 @@ def calculate_imt_edge_v004(img_roi: np.ndarray):
         intima_curve = intima_points
         media_curve = media_points
     
-    #img = cv2.line(img,(roi_weight-1,righty),(0,lefty),(0,255,0),2)
+    #img = cv2.line(img,(roi_width-1,righty),(0,lefty),(0,255,0),2)
+    return intima_curve.astype(np.int32), media_curve.astype(np.int32)
+
+
+
+def calculate_imt_edge_v005(img_roi: np.ndarray):
+    """
+    curve fitting use approxPolyDP
+    input:
+        img_roi: 原始图片中包含IMT的ReginOfInterest矩形区域
+    output:
+        list of ndarry: imt的两条像素线(intima, media)
+        int: 最大垂直距离(像素数)
+    >>因为整个ROI中存在噪声影响曲线， 所以如果直接将所有点进行曲线拟合， 那么噪声会导致拟合的曲线错误， 需要能够将点分段拟合。（这个时候就有问题： 怎样确保分段中哪一个部分是正确的？）
+    """
+    #考虑滤波，以优化效果? 目前来看blur效果不明显而且导致了第二个上升沿消失
+    img_roi_blured = img_roi #cv2.blur(img_roi, (15,5))
+    clahe = cv2.createCLAHE(clipLimit=1.5, tileGridSize=(7, 7))
+    img_roi_blured = clahe.apply(img_roi)
+    img_roi_blured = cv2.bilateralFilter(img_roi_blured,3,75,75)
+    #img_roi_blured = cv2.Sobel(img_roi_blured, cv2.CV_8U, 0, 1, ksize=-1)
+    roi_height, roi_width = img_roi.shape
+    img = img_roi_blured.astype(np.float32)
+    #plt.imshow(img, cmap='gray')
+
+    print(f"1.mean={np.mean(img):0.2f}; std={np.std(img):0.2f}; sum={np.sum(img):0.2f}")
+    std_normal_dist_img = ((img - np.mean(img)) /np.std(img)) #standard normal distribution
+    print(f"2. mean={np.mean(std_normal_dist_img):0.2f}; std={np.std(std_normal_dist_img):0.2f}; sum={np.sum(std_normal_dist_img):0.2f}")
+    vertical_middle_line = std_normal_dist_img[:, int(roi_width/2)]
+    conv_kernel_gradient = np.array([1, -1])
+    vertical_middle_line_gradient = scipy.signal.convolve(vertical_middle_line, conv_kernel_gradient)
+
+    # 从左到右对每条垂直线进行梯度计算
+    thre_hi = 0.15
+    thre_low = 0.0
+    intima_line = np.zeros(roi_width) # 内膜内沿线
+    media_line = np.zeros(roi_width) # 中膜外沿线
+    for i in range(roi_width):
+        vertical_line = std_normal_dist_img[:, i]
+        line_gradient = scipy.signal.convolve(vertical_line, conv_kernel_gradient, mode='same')
+        line_gradient_cliped = line_gradient #line_gradient.clip(0.0, 0.4)
+
+        trigger = True # 初始化
+        trigger_timer = 0 # 记录第几次上升沿，第一次为内膜内沿，第二次为中膜外沿（外膜内沿）
+        for j in range(roi_height):
+            grad_value = line_gradient_cliped[j]
+            if (grad_value > thre_hi and trigger):
+                line_gradient_cliped[j] = 1.0
+                trigger = False
+                if 0 == trigger_timer:
+                    intima_line[i] = j
+                elif 1 == trigger_timer:
+                    media_line[i] = j
+                trigger_timer += 1
+            else:
+                if grad_value <= thre_low:
+                    trigger = True
+                line_gradient_cliped[j] = 0.0
+    
+    intima_points = points2coordinates(intima_line, True)
+    media_points = points2coordinates(media_line, True)
+    ## delete wrong positon points by compare two lines
+    def drop_wrong_points(intima_points, media_points):
+        #通过对比双线的对应点，删除重合+只有单线+位置错误（不是中膜大于内膜）的点,只保留同时两个坐标存在并中膜比内膜更低的点。
+        #input: the array of coordinates
+        #output: the array of coordinates droped wrong points
+        intimas, medias = [], []
+        for pi in intima_points:
+            pi_x = pi[0]
+            pi_y = pi[1]
+            for pm in media_points:
+                if pm[0] == pi_x:
+                    if pm[1] > pi_y:
+                        medias.append(pm)
+                        intimas.append(pi)
+        return np.array(intimas), np.array(medias)
+    intima_points, media_points = drop_wrong_points(intima_points, media_points)
+    def get_fitlines(point_sets: list):
+        fitlines = []
+        for points in point_sets:
+            [vx,vy,x,y] = cv2.fitLine(points, cv2.DIST_L2, 0, 0.1 , 0.1)
+            lefty = int((-x*vy/vx) + y)
+            righty = int(((roi_width-x)*vy/vx)+y)
+            line = ((roi_width-1,righty),(0,lefty))
+            fitlines.append(line)
+        return fitlines
+    fitlines = get_fitlines([intima_points, media_points])
+
+    def remove_outliers(point_sets: list):
+        trim_sets = []
+        fitlines = get_fitlines(point_sets)
+        for i, origin_points in enumerate(point_sets):
+            points_distance = []
+            for p in origin_points:
+                points_distance.append(getDistance(p, fitlines[i]))
+            distance_mean = np.mean(np.array(points_distance))
+            print(f"distance mean={distance_mean}")
+
+            keep_points = []
+            for p in origin_points:
+                if getDistance(p, fitlines[0]) < distance_mean:
+                    keep_points.append(p)
+            print(f"before: intima={len(origin_points)}, after={len(keep_points)}")
+            trim_sets.append(np.array(keep_points))
+        return trim_sets
+    def get_middle_line(intima_points, media_points):
+        #"""
+        #根据两条线的位置关系， 删除位置错乱的点。外膜线y1要大于内膜线y2. 考虑可能存在倾斜， 采用与拟合的中线的位置关系进行判断
+        #"""
+        all_points = np.concatenate((intima_points, media_points), axis=0)
+        print(f"1.{intima_points.shape}\n2.{media_points.shape}\n3.{all_points.shape}")
+        [middle_line] = get_fitlines([all_points])
+        print(f"middle line={middle_line}")
+        for i in intima_points:
+            d_i = getDistance(i, middle_line)
+        for m in media_points:
+            d_m = getDistance(m, middle_line)
+        return middle_line
+
+    for i in range(0):
+        intima_points, media_points = remove_outliers([intima_points, media_points])
+
+    if 0:
+        intima_curve = cv2.approxPolyDP(curve=np.array(intima_points), epsilon=9, closed=False)
+        media_curve = cv2.approxPolyDP(curve=np.array(media_points), epsilon=0.9, closed=False)
+    else:
+        intima_curve = intima_points
+        media_curve = media_points
+    ##--debug for middle line.begin
+    if 0:
+        middle_line = get_middle_line(intima_points, media_points)
+        cv2.line(img, fitlines[0][0], fitlines[0][1], (255, 0, 0), 1)
+        plt.imshow(img)
+        plt.show()
+    ##--debug for middle line.begin.end
+
     return intima_curve.astype(np.int32), media_curve.astype(np.int32)
 
 
@@ -552,6 +689,7 @@ def test3():
     #out_img = cv2.drawContours(image=cv2.cvtColor(im, cv2.COLOR_GRAY2BGR), contours=[np.array(imt)], contourIdx=0, color=(255, 0, 0), thickness=1)
     plt.imshow(out_img)
     plt.show()
+
 
 def test4():
     filename=r"d:\imt54r01.jpg"
@@ -590,6 +728,7 @@ def test4():
     plt.imshow(out_img)
     plt.show()
 
+
 def test_polyline():
     img = np.zeros((256, 256, 3), np.uint8)
     img.fill(200)
@@ -615,6 +754,29 @@ def test_polyline():
     cv2.waitKey(0)
     cv2.destroyAllWindows()
 
+
+def test5():
+    filename = "imt_rect2.png"
+    if not os.path.isfile(filename) or not os.path.exists(filename):
+        print(f"file not exist:{filename}")
+
+    im = cv2.imread(filename, cv2.IMREAD_GRAYSCALE)
+    imts = calculate_imt_edge_v005(im)
+    imt, imt2 = imts[0], imts[1]
+
+    print(f"img.shape: {im.shape} imt: {imt.shape}, thickness={imt2.shape}")
+    plt.title('origin')
+    img_show = cv2.cvtColor(im, cv2.COLOR_GRAY2BGR)
+    imt_shape = (imt.shape[0],1, imt.shape[1])
+    #print(f"imt_shape={imt.shape}, imt={imt}")
+    #imt = imt.reshape(imt_shape)
+    out_img = cv2.polylines(img_show, [imt.astype(np.int32)], False, (255, 100, 0), 1)
+    out_img = cv2.polylines(img_show, [imt2.astype(np.int32)], False, (255, 200, 0), 1)
+    plt.imshow(out_img)
+    plt.show()
+
+
 if __name__ == "__main__":
     #test_polyline()
-    test4()
+    #test4()
+    test5()
