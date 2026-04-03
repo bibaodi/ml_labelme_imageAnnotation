@@ -1,4 +1,4 @@
-import imp
+import importlib.util
 import os.path
 from setuptools import find_packages
 from setuptools import setup
@@ -13,9 +13,12 @@ assert PY3 or PY2
 
 
 here = os.path.abspath(os.path.dirname(__file__))
-version = imp.load_source(
-    '_version', os.path.join(here, 'labelme', '_version.py')).__version__
-del here
+_version_path = os.path.join(here, 'labelme', '_version.py')
+_spec = importlib.util.spec_from_file_location('_version', _version_path)
+_mod = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_mod)
+version = _mod.__version__
+del here, _version_path, _spec, _mod
 
 
 install_requires = [

@@ -234,9 +234,10 @@ def prune_components(img, min_area_per=0.002, deep_prune=True):
     nch = img.shape[-1]
     masks = np.zeros_like(img)
     for ct in range(nch):
-        img_procssed, contours, _ = cv2.findContours(img[:, :, ct].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        contours, _ = cv2.findContours(img[:, :, ct].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        img_procssed = img[:, :, ct]
         # for each contour
-        mask = np.zeros(img_procssed.shape, dtype=np.uint8)
+        mask = np.zeros(img[:, :, ct].shape, dtype=np.uint8)
         min_area = mask.size * min_area_per
 
         # sort contours by area
@@ -376,7 +377,7 @@ class ImagePostProcess(object):
             log.info(f"transfer_mask2contour: order={i, label}")
             if self.background in label:
                 continue
-            _, contours, _ = cv2.findContours(masks[:, :, i].astype(np.uint8), cv2.RETR_TREE, cv2.CHAIN_APPROX_TC89_KCOS)
+            contours, _ = cv2.findContours(masks[:, :, i].astype(np.uint8), cv2.RETR_TREE, cv2.CHAIN_APPROX_TC89_KCOS)
             for contour in contours:
                 if epsilon > 0:
                     eps = epsilon * cv2.arcLength(contour, True)
