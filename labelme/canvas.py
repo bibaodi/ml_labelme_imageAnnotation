@@ -523,7 +523,7 @@ class Canvas(QtWidgets.QWidget):
         x = (aw - w) / (2 * s) if aw > w else 0
         y = (ah - h) / (2 * s) if ah > h else 0
         if QT5:
-            return QtCore.QPoint(x, y)
+            return QtCore.QPoint(int(x), int(y))
         else:
             return QtCore.QPointF(x, y)
 

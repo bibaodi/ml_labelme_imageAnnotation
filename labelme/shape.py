@@ -204,10 +204,10 @@ class Shape(object):
             text = self.getAbbreviationInLabel()
             if self.is_generated_by_ai:
                 text = text + ai.ai_label_suffix if ai.ai_label_suffix not in text else text
-            center_x = re_ponit[0] - painter.fontMetrics().width(text) / 2
+            center_x = re_ponit[0] - painter.fontMetrics().horizontalAdvance(text) / 2
             center_y = re_ponit[1] + painter.fontMetrics().height() / 2
 
-            painter.drawText(center_x, center_y, text)
+            painter.drawText(int(center_x), int(center_y), text)
 
     def drawVertex(self, path, i):
         d = self.point_size / self.scale
