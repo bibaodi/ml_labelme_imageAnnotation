@@ -8,13 +8,21 @@ import math
 import time
 import cv2
 import os as _os
-# cv2 hijacks QT_QPA_PLATFORM_PLUGIN_PATH at import time — restore it to PyQt5's plugins
-_pyqt5_plugins = _os.path.join(
-    _os.path.dirname(__import__('PyQt5').__file__), 'Qt5', 'plugins', 'platforms'
-)
-if _os.path.isdir(_pyqt5_plugins):
-    _os.environ['QT_QPA_PLATFORM_PLUGIN_PATH'] = _pyqt5_plugins
-del _os, _pyqt5_plugins
+# cv2 hijacks QT_QPA_PLATFORM_PLUGIN_PATH at import time — restore it to PyQt6's plugins
+_qt_plugins = None
+for _pkg, _subdir in [('PyQt6', 'Qt6'), ('PyQt5', 'Qt5')]:
+    try:
+        _qt_plugins = _os.path.join(
+            _os.path.dirname(__import__(_pkg).__file__), _subdir, 'plugins', 'platforms'
+        )
+        if _os.path.isdir(_qt_plugins):
+            break
+        _qt_plugins = None
+    except ImportError:
+        pass
+if _qt_plugins and _os.path.isdir(_qt_plugins):
+    _os.environ['QT_QPA_PLATFORM_PLUGIN_PATH'] = _qt_plugins
+del _os, _qt_plugins, _pkg, _subdir
 import tensorflow as tf
 import numpy as np
 import copy

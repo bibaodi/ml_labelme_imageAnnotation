@@ -1,14 +1,30 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "labelme"
 version = "3.15.0"
+description = "Image Polygonal Annotation with Python."
+readme = "README.md"
+license = { text = "GPLv3" }
+authors = [{ name = "Kentaro Wada", email = "www.kentaro.wada@gmail.com" }]
+keywords = ["Image Annotation", "Machine Learning"]
 requires-python = ">=3.13"
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX",
+    "Topic :: Internet :: WWW/HTTP",
+]
 dependencies = [
     "matplotlib>=3.10.8",
     "numpy>=2.4.0",
     "Pillow>=12.1.0",
     "PyYAML>=6.0.3",
     "qtpy>=2.4.3",
-    "pyqt5>=5.15.11",
+    "pyqt6>=6.7.0",
     "shapely>=2.1.2",
     "opencv-python>=4.11.0.86",
     "tensorflow>=2.20.0",
@@ -21,6 +37,9 @@ labelme_draw_label_png = "labelme.cli.draw_label_png:main"
 labelme_json_to_dataset = "labelme.cli.json_to_dataset:main"
 labelme_on_docker = "labelme.cli.on_docker:main"
 
-[build-system]
-requires = ["setuptools>=68"]
-build-backend = "setuptools.backends.legacy:build"
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["labelme*"]
+
+[tool.setuptools.package-data]
+labelme = ["icons/*", "config/*.yaml"]

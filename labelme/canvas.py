@@ -1,11 +1,8 @@
-from qtpy import QT_VERSION
 from qtpy import QtCore
 from qtpy import QtGui
 from qtpy import QtWidgets
 from shapely import geometry
 from labelme import ai
-
-QT5 = QT_VERSION[0] == '5'
 
 from labelme.lib import distance
 from labelme.shape import Shape
@@ -15,11 +12,11 @@ from labelme.shape import Shape
 # - [maybe] Find optimal epsilon value.
 
 
-CURSOR_DEFAULT = QtCore.Qt.ArrowCursor
-CURSOR_POINT = QtCore.Qt.PointingHandCursor
-CURSOR_DRAW = QtCore.Qt.CrossCursor
-CURSOR_MOVE = QtCore.Qt.ClosedHandCursor
-CURSOR_GRAB = QtCore.Qt.OpenHandCursor
+CURSOR_DEFAULT = QtCore.Qt.CursorShape.ArrowCursor
+CURSOR_POINT = QtCore.Qt.CursorShape.PointingHandCursor
+CURSOR_DRAW = QtCore.Qt.CursorShape.CrossCursor
+CURSOR_MOVE = QtCore.Qt.CursorShape.ClosedHandCursor
+CURSOR_GRAB = QtCore.Qt.CursorShape.OpenHandCursor
 
 
 class Canvas(QtWidgets.QWidget):
@@ -62,7 +59,7 @@ class Canvas(QtWidgets.QWidget):
         self.menus = (QtWidgets.QMenu(), QtWidgets.QMenu())
         # Set widget options.
         self.setMouseTracking(True)
-        self.setFocusPolicy(QtCore.Qt.WheelFocus)
+        self.setFocusPolicy(QtCore.Qt.FocusPolicy.WheelFocus)
 
     def storeShapes(self):
         shapesBackup = []
@@ -121,10 +118,7 @@ class Canvas(QtWidgets.QWidget):
 
     def mouseMoveEvent(self, ev):
         """Update line with last point and current coordinates."""
-        if QT5:
-            pos = self.transformPos(ev.pos())
-        else:
-            pos = self.transformPos(ev.posF())
+        pos = self.transformPos(ev.position())
 
         self.restoreCursor()
 
@@ -153,7 +147,7 @@ class Canvas(QtWidgets.QWidget):
             return
 
         # Polygon copy moving.
-        if QtCore.Qt.RightButton & ev.buttons():
+        if QtCore.Qt.MouseButton.RightButton & ev.buttons():
             if self.selectedShapeCopy and self.prevPoint:
                 self.overrideCursor(CURSOR_MOVE)
                 self.boundedMoveShape(self.selectedShapeCopy, pos)
@@ -165,7 +159,7 @@ class Canvas(QtWidgets.QWidget):
 
         # Polygon/Vertex moving.
         self.movingShape = False
-        if QtCore.Qt.LeftButton & ev.buttons():
+        if QtCore.Qt.MouseButton.LeftButton & ev.buttons():
             if self.selectedVertex():
                 self.boundedMoveVertex(pos)
                 self.repaint()
@@ -215,14 +209,11 @@ class Canvas(QtWidgets.QWidget):
             self.hVertex, self.hShape = None, None
 
     def mousePressEvent(self, ev):
-        if QT5:
-            pos = self.transformPos(ev.pos())
-        else:
-            pos = self.transformPos(ev.posF())
+        pos = self.transformPos(ev.position())
 
         modifiers = QtWidgets.QApplication.keyboardModifiers()
 
-        if ev.button() == QtCore.Qt.LeftButton and modifiers == QtCore.Qt.NoModifier:
+        if ev.button() == QtCore.Qt.MouseButton.LeftButton and modifiers == QtCore.Qt.KeyboardModifier.NoModifier:
             if self.drawing():
                 if self.current:
                     self.current.addPoint(self.line[1])
@@ -240,25 +231,25 @@ class Canvas(QtWidgets.QWidget):
                 self.selectShapePoint(pos)
                 self.prevPoint = pos
                 self.repaint()
-        elif ev.button() == QtCore.Qt.LeftButton and modifiers == QtCore.Qt.ControlModifier:
+        elif ev.button() == QtCore.Qt.MouseButton.LeftButton and modifiers == QtCore.Qt.KeyboardModifier.ControlModifier:
             self.selectShapebyPoint(pos)
             self.update()
 
-        elif ev.button() == QtCore.Qt.RightButton and self.editing():
+        elif ev.button() == QtCore.Qt.MouseButton.RightButton and self.editing():
             self.selectShapePoint(pos)
             self.prevPoint = pos
             self.repaint()
 
     def mouseReleaseEvent(self, ev):
-        if ev.button() == QtCore.Qt.RightButton:
+        if ev.button() == QtCore.Qt.MouseButton.RightButton:
             menu = self.menus[bool(self.selectedShapeCopy)]
             self.restoreCursor()
-            if not menu.exec_(self.mapToGlobal(ev.pos()))\
+            if not menu.exec(self.mapToGlobal(ev.position().toPoint()))\
                and self.selectedShapeCopy:
                 # Cancel the move by deleting the shadow copy.
                 self.selectedShapeCopy = None
                 self.repaint()
-        elif ev.button() == QtCore.Qt.LeftButton and self.selectedShape:
+        elif ev.button() == QtCore.Qt.MouseButton.LeftButton and self.selectedShape:
             self.overrideCursor(CURSOR_GRAB)
         if self.movingShape:
             self.storeShapes()
@@ -476,9 +467,8 @@ class Canvas(QtWidgets.QWidget):
 
         p = self._painter
         p.begin(self)
-        p.setRenderHint(QtGui.QPainter.Antialiasing)
-        p.setRenderHint(QtGui.QPainter.HighQualityAntialiasing)
-        p.setRenderHint(QtGui.QPainter.SmoothPixmapTransform)
+        p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform)
 
         p.scale(self.scale, self.scale)
         p.translate(self.offsetToCenter())
@@ -522,10 +512,7 @@ class Canvas(QtWidgets.QWidget):
         aw, ah = area.width(), area.height()
         x = (aw - w) / (2 * s) if aw > w else 0
         y = (ah - h) / (2 * s) if ah > h else 0
-        if QT5:
-            return QtCore.QPoint(int(x), int(y))
-        else:
-            return QtCore.QPointF(x, y)
+        return QtCore.QPointF(x, y)
 
     def outOfPixmap(self, p):
         w, h = self.pixmap.width(), self.pixmap.height()
@@ -609,40 +596,24 @@ class Canvas(QtWidgets.QWidget):
         return super(Canvas, self).minimumSizeHint()
 
     def wheelEvent(self, ev):
-        if QT5:
-            mods = ev.modifiers()
-            delta = ev.angleDelta()
-            if QtCore.Qt.ControlModifier == int(mods):
-                # with Ctrl/Command key
-                # zoom
-                self.zoomRequest.emit(delta.y(), ev.pos())
-            else:
-                # scroll
-                self.scrollRequest.emit(delta.x(), QtCore.Qt.Horizontal)
-                self.scrollRequest.emit(delta.y(), QtCore.Qt.Vertical)
+        mods = ev.modifiers()
+        delta = ev.angleDelta()
+        if QtCore.Qt.KeyboardModifier.ControlModifier == mods:
+            # with Ctrl/Command key — zoom
+            self.zoomRequest.emit(delta.y(), ev.position().toPoint())
         else:
-            if ev.orientation() == QtCore.Qt.Vertical:
-                mods = ev.modifiers()
-                if QtCore.Qt.ControlModifier == int(mods):
-                    # with Ctrl/Command key
-                    self.zoomRequest.emit(ev.delta(), ev.pos())
-                else:
-                    self.scrollRequest.emit(
-                        ev.delta(),
-                        QtCore.Qt.Horizontal
-                        if (QtCore.Qt.ShiftModifier == int(mods))
-                        else QtCore.Qt.Vertical)
-            else:
-                self.scrollRequest.emit(ev.delta(), QtCore.Qt.Horizontal)
+            # scroll
+            self.scrollRequest.emit(delta.x(), QtCore.Qt.Orientation.Horizontal)
+            self.scrollRequest.emit(delta.y(), QtCore.Qt.Orientation.Vertical)
         ev.accept()
 
     def keyPressEvent(self, ev):
         key = ev.key()
-        if key == QtCore.Qt.Key_Escape and self.current:
+        if key == QtCore.Qt.Key.Key_Escape and self.current:
             self.current = None
             self.drawingPolygon.emit(False)
             self.update()
-        elif key == QtCore.Qt.Key_Return and self.canCloseShape():
+        elif key == QtCore.Qt.Key.Key_Return and self.canCloseShape():
             self.finalise()
 
     def setLastLabel(self, text):
@@ -707,8 +678,8 @@ class Canvas(QtWidgets.QWidget):
             msg = ''
             for item in intersection_shapes.items():
                 msg += f"存在{item[1]}个标注'{item[0]}'\n"
-            choose = QtWidgets.QMessageBox.warning(None, u"警告", f"{msg}与原始标注重叠大于50%\n是否继续?", QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
-            if QtWidgets.QMessageBox.No == choose:
+            choose = QtWidgets.QMessageBox.warning(None, u"警告", f"{msg}与原始标注重叠大于50%\n是否继续?", QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No, QtWidgets.QMessageBox.StandardButton.No)
+            if QtWidgets.QMessageBox.StandardButton.No == choose:
                 return count
         for shape in self.shapes:
             if shape.is_generated_by_ai:

@@ -1,9 +1,6 @@
-from qtpy import QT_VERSION
 from qtpy import QtCore
 from qtpy import QtGui
 from qtpy import QtWidgets
-
-QT5 = QT_VERSION[0] == '5'
 
 from labelme.lib import labelValidator
 from labelme.lib import newIcon
@@ -19,7 +16,7 @@ class LabelQLineEdit(QtWidgets.QLineEdit):
         self.list_widget = list_widget
 
     def keyPressEvent(self, e):
-        if e.key() in [QtCore.Qt.Key_Up, QtCore.Qt.Key_Down]:
+        if e.key() in [QtCore.Qt.Key.Key_Up, QtCore.Qt.Key.Key_Down]:
             self.list_widget.keyPressEvent(e)
         else:
             super(LabelQLineEdit, self).keyPressEvent(e)
@@ -39,12 +36,12 @@ class LabelDialog(QtWidgets.QDialog):
             layout.addWidget(self.edit)
         # buttons
         self.buttonBox = bb = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel,
-            QtCore.Qt.Horizontal,
+            QtWidgets.QDialogButtonBox.StandardButton.Ok | QtWidgets.QDialogButtonBox.StandardButton.Cancel,
+            QtCore.Qt.Orientation.Horizontal,
             self,
         )
-        bb.button(bb.Ok).setIcon(newIcon('done'))
-        bb.button(bb.Cancel).setIcon(newIcon('undo'))
+        bb.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).setIcon(newIcon('done'))
+        bb.button(QtWidgets.QDialogButtonBox.StandardButton.Cancel).setIcon(newIcon('undo'))
         bb.accepted.connect(self.validate)
         bb.rejected.connect(self.reject)
         layout.addWidget(bb)
@@ -57,19 +54,19 @@ class LabelDialog(QtWidgets.QDialog):
             self.labelList.sortItems()
         else:
             self.labelList.setDragDropMode(
-                QtWidgets.QAbstractItemView.InternalMove)
+                QtWidgets.QAbstractItemView.DragDropMode.InternalMove)
         self.labelList.currentItemChanged.connect(self.labelSelected)
         self.edit.setListWidget(self.labelList)
         layout.addWidget(self.labelList)
         self.setLayout(layout)
         # completion
         completer = QtWidgets.QCompleter()
-        completer.setCompletionMode(QtWidgets.QCompleter.InlineCompletion)
+        completer.setCompletionMode(QtWidgets.QCompleter.CompletionMode.InlineCompletion)
         completer.setModel(self.labelList.model())
         self.edit.setCompleter(completer)
 
     def addLabelHistory(self, label):
-        if self.labelList.findItems(label, QtCore.Qt.MatchExactly):
+        if self.labelList.findItems(label, QtCore.Qt.MatchFlag.MatchExactly):
             return
         self.labelList.addItem(label)
         if self._sort_labels:
@@ -101,13 +98,13 @@ class LabelDialog(QtWidgets.QDialog):
             text = self.edit.text()
         self.edit.setText(text)
         self.edit.setSelection(0, len(text))
-        items = self.labelList.findItems(text, QtCore.Qt.MatchFixedString)
+        items = self.labelList.findItems(text, QtCore.Qt.MatchFlag.MatchFixedString)
         if items:
             assert len(items) == 1
             self.labelList.setCurrentItem(items[0])
             row = self.labelList.row(items[0])
             self.edit.completer().setCurrentRow(row)
-        self.edit.setFocus(QtCore.Qt.PopupFocusReason)
+        self.edit.setFocus(QtCore.Qt.FocusReason.PopupFocusReason)
         if move:
             self.move(QtGui.QCursor.pos())
-        return self.edit.text() if self.exec_() else None
+        return self.edit.text() if self.exec() else None

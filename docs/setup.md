@@ -33,10 +33,25 @@ pip install -e .
 ### uv
 
 ```bash
-uv venv
+# Create and activate the venv first (required — uv pip install alone
+# installs into the cache, not a Python your shell can see)
+uv venv --python 3.13
+source .venv/bin/activate
+
 uv pip install -r requirements.txt
-uv pip install -e .
+uv pip install -e . --no-build-isolation
 ```
+
+> If you see a `setuptools.backends` build error, install setuptools first:
+> ```bash
+> uv pip install setuptools
+> uv pip install -e . --no-build-isolation
+> ```
+>
+> To suppress the hardlink warning (cache on a different filesystem):
+> ```bash
+> export UV_LINK_MODE=copy
+> ```
 
 ---
 
@@ -179,7 +194,7 @@ painter.drawText(int(center_x), int(center_y), text)
 | Pillow           | 12.1.0    |
 | PyYAML           | 6.0.3     |
 | qtpy             | 2.4.3     |
-| pyqt5            | 5.15.11   |
+| pyqt6            | 6.11.0    |
 | shapely          | 2.1.2     |
 | opencv-python    | 4.11.0.86 |
 | tensorflow       | 2.20.0    |

@@ -68,7 +68,9 @@ def addActions(widget, actions):
 
 
 def labelValidator():
-    return QtGui.QRegExpValidator(QtCore.QRegExp(r'^[^ \t].+'), None)
+    return QtGui.QRegularExpressionValidator(
+        QtCore.QRegularExpression(r'^[^ \t].+'), None
+    )
 
 
 class struct(object):

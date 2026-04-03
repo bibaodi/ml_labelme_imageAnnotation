@@ -8,13 +8,10 @@ import warnings
 import webbrowser
 import json
 
-from qtpy import QT_VERSION
 from qtpy import QtCore
 from qtpy.QtCore import Qt
 from qtpy import QtGui
 from qtpy import QtWidgets
-
-QT5 = QT_VERSION[0] == '5'
 
 from labelme import __appname__
 from labelme import __version__
@@ -69,7 +66,7 @@ class WindowMixin(object):
         toolbar = ToolBar(title)
         toolbar.setObjectName('%sToolBar' % title)
         # toolbar.setOrientation(Qt.Vertical)
-        toolbar.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
         if actions:
             addActions(toolbar, actions)
         self.addToolBar(Qt.LeftToolBarArea, toolbar)
@@ -429,17 +426,17 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.labelList.itemActivated.connect(self.labelSelectionChanged)
         self.labelList.itemClicked.connect(self.listItemClick)
         self.labelList.itemDoubleClicked.connect(self.editLabel)
-        self.labelList.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
+        self.labelList.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
         # Connect to itemChanged to detect checkbox changes.
         self.labelList.itemChanged.connect(self.labelItemChanged)
         self.labelList.setDragDropMode(
-            QtWidgets.QAbstractItemView.InternalMove)
+            QtWidgets.QAbstractItemView.DragDropMode.InternalMove)
         self.labelList.setParent(self)
 
         listLayout = QtWidgets.QVBoxLayout()
         listLayout.setContentsMargins(0, 0, 0, 0)
         self.editButton = QtWidgets.QToolButton()
-        self.editButton.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.editButton.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         listLayout.addWidget(self.editButton)  # 0, Qt.AlignCenter)
         listLayout.addWidget(self.labelList)
         self.labelListContainer = QtWidgets.QWidget()
@@ -456,12 +453,15 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             if self._config['sort_labels']:
                 self.uniqLabelList.sortItems()
         self.labelsdock = QtWidgets.QDockWidget(u'标签列表', self)
-        self.labelsdock.setFeatures(QtWidgets.QDockWidget.AllDockWidgetFeatures)
+        self.labelsdock.setFeatures(
+            QtWidgets.QDockWidget.DockWidgetFeature.DockWidgetClosable |
+            QtWidgets.QDockWidget.DockWidgetFeature.DockWidgetMovable |
+            QtWidgets.QDockWidget.DockWidgetFeature.DockWidgetFloatable)
         self.labelsdock.setObjectName(u'Label List')
         self.labelsdock.setWidget(self.uniqLabelList)
 
         self.dock = QtWidgets.QDockWidget(u'多边形标签', self)
-        self.dock.setFeatures(QtWidgets.QDockWidget.NoDockWidgetFeatures)
+        self.dock.setFeatures(QtWidgets.QDockWidget.DockWidgetFeature.NoDockWidgetFeatures)
         self.dock.setObjectName('Labels')
         self.dock.setWidget(self.labelListContainer)
 
@@ -474,7 +474,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         fileListContainer = QtWidgets.QWidget()
         fileListContainer.setLayout(filelistLayout)
         self.filedock = QtWidgets.QDockWidget(u'文件列表', self)
-        self.filedock.setFeatures(QtWidgets.QDockWidget.AllDockWidgetFeatures)
+        self.filedock.setFeatures(
+            QtWidgets.QDockWidget.DockWidgetFeature.DockWidgetClosable |
+            QtWidgets.QDockWidget.DockWidgetFeature.DockWidgetMovable |
+            QtWidgets.QDockWidget.DockWidgetFeature.DockWidgetFloatable)
         self.filedock.setObjectName(u'Files')
         self.filedock.setWidget(fileListContainer)
         self.predict_result_dock = QtWidgets.QDockWidget(u'AI预测结果', self)
@@ -494,8 +497,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         scrollArea.setWidget(self.canvas)
         scrollArea.setWidgetResizable(True)
         self.scrollBars = {
-            Qt.Vertical: scrollArea.verticalScrollBar(),
-            Qt.Horizontal: scrollArea.horizontalScrollBar(),
+            Qt.Orientation.Vertical: scrollArea.verticalScrollBar(),
+            Qt.Orientation.Horizontal: scrollArea.horizontalScrollBar(),
         }
         self.canvas.scrollRequest.connect(self.scrollRequest)
 
@@ -506,13 +509,13 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
         self.setCentralWidget(scrollArea)
 
-        self.addDockWidget(Qt.RightDockWidgetArea, self.labelsdock)
-        self.addDockWidget(Qt.RightDockWidgetArea, self.dock)
-        self.addDockWidget(Qt.RightDockWidgetArea, self.filedock)
-        self.addDockWidget(Qt.RightDockWidgetArea, self.predict_result_dock)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.labelsdock)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dock)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.filedock)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.predict_result_dock)
 
-        self.dockFeatures = (QtWidgets.QDockWidget.DockWidgetClosable |
-                             QtWidgets.QDockWidget.DockWidgetFloatable)
+        self.dockFeatures = (QtWidgets.QDockWidget.DockWidgetFeature.DockWidgetClosable |
+                             QtWidgets.QDockWidget.DockWidgetFeature.DockWidgetFloatable)
         self.dock.setFeatures(self.dock.features() ^ self.dockFeatures)
 
         # Actions
@@ -745,7 +748,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         # Lavel list context menu.
         labelMenu = QtWidgets.QMenu()
         addActions(labelMenu, (edit, delete))
-        self.labelList.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.labelList.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.labelList.customContextMenuRequested.connect(
             self.popLabelListMenu)
 
@@ -994,7 +997,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
     def modifyShowHide(self):
         mbox = FunctionButtonModifyWindow()
-        mbox.exec_()
+        mbox.exec()
         showHideContent = mbox.content
         if not showHideContent:
             return
@@ -1324,10 +1327,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             x_shift = round(pos.x() * canvas_scale_factor) - pos.x()
             y_shift = round(pos.y() * canvas_scale_factor) - pos.y()
 
-            self.scrollBars[Qt.Horizontal].setValue(
-                self.scrollBars[Qt.Horizontal].value() + x_shift)
-            self.scrollBars[Qt.Vertical].setValue(
-                self.scrollBars[Qt.Vertical].value() + y_shift)
+            self.scrollBars[Qt.Orientation.Horizontal].setValue(
+                self.scrollBars[Qt.Orientation.Horizontal].value() + x_shift)
+            self.scrollBars[Qt.Orientation.Vertical].setValue(
+                self.scrollBars[Qt.Orientation.Vertical].value() + y_shift)
 
     def setFitWindow(self, value=True):
         if value:
@@ -1437,13 +1440,13 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
     def toggleAiSetting(self):
         wd = AiParameterWindow(self._config['ai_config'])
-        wd.exec_()
+        wd.exec()
         self.init_predictor()
         self.reloadCurrentImg()
 
     def toggleAutoPlaySetting(self):
         wd = TimerIntervalSetWindows(self.timer_interval)
-        wd.exec_()
+        wd.exec()
         self.timer_interval = wd.interval
         self._stopTimer()
 
@@ -1541,9 +1544,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 # https://github.com/ContinuumIO/anaconda-issues/issues/131
                 if QtGui.QImage.fromData(self.labelFile.imageData).isNull():
                     raise LabelFileError(
-                        'Failed loading image data from label file.\n'
-                        'Maybe this is a known issue of PyQt4 built on'
-                        ' Anaconda, and may be fixed by installing PyQt5.')
+                        'Failed loading image data from label file.')
             except LabelFileError as e:
                 self.errorMessage(
                     'Error opening file',
@@ -1727,8 +1728,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         filename = QtWidgets.QFileDialog.getOpenFileName(
             self, '%s - Choose Image or Label file' % __appname__,
             path, filters)
-        if QT5:
-            filename, _ = filename
+        filename, _ = filename
         filename = str(filename)
         if filename:
             self.loadFile(filename)
@@ -1754,17 +1754,16 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         filters = 'Label files (*%s)' % LabelFile.suffix
         dlg = QtWidgets.QFileDialog(self, caption, self.currentPath(), filters)
         dlg.setDefaultSuffix(LabelFile.suffix[1:])
-        dlg.setAcceptMode(QtWidgets.QFileDialog.AcceptSave)
-        dlg.setOption(QtWidgets.QFileDialog.DontConfirmOverwrite, False)
-        dlg.setOption(QtWidgets.QFileDialog.DontUseNativeDialog, False)
+        dlg.setAcceptMode(QtWidgets.QFileDialog.AcceptMode.AcceptSave)
+        dlg.setOption(QtWidgets.QFileDialog.Option.DontConfirmOverwrite, False)
+        dlg.setOption(QtWidgets.QFileDialog.Option.DontUseNativeDialog, False)
         basename = os.path.splitext(self.filename)[0]
         default_labelfile_name = os.path.join(
             self.currentPath(), basename + LabelFile.suffix)
         filename = dlg.getSaveFileName(
             self, 'Choose File', default_labelfile_name,
             'Label files (*%s)' % LabelFile.suffix)
-        if QT5:
-            filename, _ = filename
+        filename, _ = filename
         filename = str(filename)
         return filename
 
@@ -1801,14 +1800,14 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         answer = mb.question(self,
                              'Save annotations?',
                              msg,
-                             mb.Save | mb.Discard | mb.Cancel,
-                             mb.Save)
-        if answer == mb.Discard:
+                             mb.StandardButton.Save | mb.StandardButton.Discard | mb.StandardButton.Cancel,
+                             mb.StandardButton.Save)
+        if answer == mb.StandardButton.Discard:
             return True
-        elif answer == mb.Save:
+        elif answer == mb.StandardButton.Save:
             self.saveFile()
             return True
-        else:  # answer == mb.Cancel
+        else:  # answer == mb.StandardButton.Cancel
             return False
 
     def errorMessage(self, title, message):
@@ -1838,7 +1837,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             self.setDirty()
 
     def deleteSelectedShape(self):
-        yes, no = QtWidgets.QMessageBox.Yes, QtWidgets.QMessageBox.No
+        yes, no = QtWidgets.QMessageBox.StandardButton.Yes, QtWidgets.QMessageBox.StandardButton.No
         msg = 'You are about to permanently delete this polygon, ' \
               'proceed anyway?'
         if yes == QtWidgets.QMessageBox.warning(self, 'Attention', msg,
@@ -1892,8 +1891,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
         targetDirPath = str(QtWidgets.QFileDialog.getExistingDirectory(
             self, '%s - Open Directory' % __appname__, defaultOpenDirPath,
-            QtWidgets.QFileDialog.ShowDirsOnly |
-            QtWidgets.QFileDialog.DontResolveSymlinks))
+            QtWidgets.QFileDialog.Option.ShowDirsOnly |
+            QtWidgets.QFileDialog.Option.DontResolveSymlinks))
         self.importDirImages(targetDirPath)
 
     @property
@@ -1996,7 +1995,7 @@ def main():
     win = MainWindow(config=config, filename=filename, output=output)
     win.show()
     win.raise_()
-    sys.exit(app.exec_())
+    sys.exit(app.exec())
 
 
 if __name__ == '__main__':
