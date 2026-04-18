@@ -197,4 +197,4 @@ painter.drawText(int(center_x), int(center_y), text)
 | pyqt6            | 6.11.0    |
 | shapely          | 2.1.2     |
 | opencv-python    | 4.11.0.86 |
-| tensorflow       | 2.20.0    |
+| ai-edge-litert   | 2.1.4     |

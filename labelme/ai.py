@@ -23,7 +23,7 @@ for _pkg, _subdir in [('PyQt6', 'Qt6'), ('PyQt5', 'Qt5')]:
 if _qt_plugins and _os.path.isdir(_qt_plugins):
     _os.environ['QT_QPA_PLATFORM_PLUGIN_PATH'] = _qt_plugins
 del _os, _qt_plugins, _pkg, _subdir
-import tensorflow as tf
+from ai_edge_litert.interpreter import Interpreter
 import numpy as np
 import copy
 from qtpy import QtCore
@@ -436,7 +436,7 @@ class PredictImage(object):
 
     def init_model(self, modelfile):
         # Load TFLite model and allocate tensors.
-        interpreter = tf.lite.Interpreter(model_path=modelfile)
+        interpreter = Interpreter(model_path=modelfile)
         interpreter.allocate_tensors()
         return interpreter
 
@@ -687,8 +687,3 @@ def get_annotation_quality_info(shapes):
             else:
                 ret = Relation4AnnotaionAndAiPredict().fn_fp
     return Relation4AnnotaionAndAiPredict().default
-
-
-
-
-

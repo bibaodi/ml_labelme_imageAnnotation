@@ -8,3 +8,4 @@
 *.py[cdo]
 /.idea/
 .DS_Store
+.marscode/
