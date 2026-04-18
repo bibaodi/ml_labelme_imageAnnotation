@@ -2,7 +2,7 @@ from qtpy import QtCore
 from qtpy import QtGui
 from qtpy import QtWidgets
 from shapely import geometry
-from labelme import ai
+from labelme import ai_inference as ai
 
 from labelme.lib import distance
 from labelme.shape import Shape

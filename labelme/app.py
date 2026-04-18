@@ -39,7 +39,7 @@ arch = platform.architecture()[0]
 if "32bit" == arch:
     ai = None
 else:
-    from labelme import ai
+    from labelme import ai_inference as ai
 
 # FIXME
 # - [medium] Set max zoom value to something big enough for FitWidth/Window
