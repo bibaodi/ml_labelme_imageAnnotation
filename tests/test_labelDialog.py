@@ -1,7 +1,7 @@
 from qtpy import QtCore
 from qtpy import QtWidgets
 
-from labelme import labelDialog
+from labelme.gui import labelDialog
 
 
 def test_LabelQLineEdit(qtbot):
