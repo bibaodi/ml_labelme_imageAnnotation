@@ -253,9 +253,29 @@ class Shape(object):
 
     def moveBy(self, offset):
         self.points = [p + offset for p in self.points]
+        if self.isClosed():
+            self._rect = ai.shape2rect(self)
 
     def moveVertexBy(self, i, offset):
         self.points[i] = self.points[i] + offset
+        if self.isClosed():
+            self._rect = ai.shape2rect(self)
+
+    def setPoints(self, points):
+        self.points = list(points)
+        if self.isClosed():
+            self._rect = ai.shape2rect(self)
+
+    def removeVertices(self, indices):
+        if not indices:
+            return False
+        remain_points = [p for idx, p in enumerate(self.points) if idx not in set(indices)]
+        if self.isClosed() and len(remain_points) < 3:
+            return False
+        self.points = remain_points
+        if self.isClosed():
+            self._rect = ai.shape2rect(self)
+        return True
 
     def highlightVertex(self, i, action):
         self._highlightIndex = i
@@ -270,6 +290,9 @@ class Shape(object):
         shape.fill = self.fill
         shape.selected = self.selected
         shape._closed = self._closed
+        shape.is_generated_by_ai = self.is_generated_by_ai
+        shape.multicolor = self.multicolor
+        shape._rect = self._rect
         if self.line_color != Shape.line_color:
             shape.line_color = self.line_color
         if self.fill_color != Shape.fill_color:

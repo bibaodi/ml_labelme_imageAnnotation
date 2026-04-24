@@ -1,6 +1,8 @@
 from qtpy import QtCore
 from qtpy import QtGui
 from qtpy import QtWidgets
+import numpy as np
+import cv2
 from shapely import geometry
 from labelme import ai_inference as ai
 
@@ -44,6 +46,7 @@ class Canvas(QtWidgets.QWidget):
         self.lineColor = QtGui.QColor(0, 0, 255)
         self.line = Shape(line_color=self.lineColor)
         self.prevPoint = QtCore.QPointF()
+        self.lastDrawingPos = None
         self.offsets = QtCore.QPointF(), QtCore.QPointF()
         self.scale = 1.0
         self.pixmap = QtGui.QPixmap()
@@ -55,6 +58,10 @@ class Canvas(QtWidgets.QWidget):
         self.movingShape = False
         self._painter = QtGui.QPainter()
         self._cursor = CURSOR_DEFAULT
+        self.selectedVertices = []
+        self.selectionRect = None
+        self.selectionRectStart = None
+        self.draggingSelectedVertices = False
         # Menus:
         self.menus = (QtWidgets.QMenu(), QtWidgets.QMenu())
         # Set widget options.
@@ -119,6 +126,7 @@ class Canvas(QtWidgets.QWidget):
     def mouseMoveEvent(self, ev):
         """Update line with last point and current coordinates."""
         pos = self.transformPos(ev.position())
+        self.lastDrawingPos = pos
 
         self.restoreCursor()
 
@@ -146,6 +154,12 @@ class Canvas(QtWidgets.QWidget):
                 self.current.highlightClear()
             return
 
+        if self.selectionRectStart is not None and \
+                (QtCore.Qt.MouseButton.LeftButton & ev.buttons()):
+            self.selectionRect = QtCore.QRectF(self.selectionRectStart, pos).normalized()
+            self.update()
+            return
+
         # Polygon copy moving.
         if QtCore.Qt.MouseButton.RightButton & ev.buttons():
             if self.selectedShapeCopy and self.prevPoint:
@@ -160,6 +174,11 @@ class Canvas(QtWidgets.QWidget):
         # Polygon/Vertex moving.
         self.movingShape = False
         if QtCore.Qt.MouseButton.LeftButton & ev.buttons():
+            if self.draggingSelectedVertices and self.prevPoint and self.selectedVertices:
+                self.boundedMoveSelectedVertices(pos)
+                self.repaint()
+                self.movingShape = True
+                return
             if self.selectedVertex():
                 self.boundedMoveVertex(pos)
                 self.repaint()
@@ -228,9 +247,24 @@ class Canvas(QtWidgets.QWidget):
                     self.drawingPolygon.emit(True)
                     self.update()
             else:
+                if self.hasSelectedVertexNear(pos) or self.isInsideSelectedVerticesBounds(pos):
+                    self.prevPoint = pos
+                    self.draggingSelectedVertices = True
+                    return
                 self.selectShapePoint(pos)
-                self.prevPoint = pos
-                self.repaint()
+                if self.selectedVertex():
+                    self.setSelectedVertices([(self.hShape, self.hVertex)])
+                    self.prevPoint = pos
+                    self.draggingSelectedVertices = True
+                elif self.selectedShape:
+                    self.clearSelectedVertices()
+                    self.prevPoint = pos
+                    self.repaint()
+                else:
+                    self.selectionRectStart = pos
+                    self.selectionRect = QtCore.QRectF(pos, pos)
+                    self.clearSelectedVertices()
+                    self.update()
         elif ev.button() == QtCore.Qt.MouseButton.LeftButton and modifiers == QtCore.Qt.KeyboardModifier.ControlModifier:
             self.selectShapebyPoint(pos)
             self.update()
@@ -251,6 +285,12 @@ class Canvas(QtWidgets.QWidget):
                 self.repaint()
         elif ev.button() == QtCore.Qt.MouseButton.LeftButton and self.selectedShape:
             self.overrideCursor(CURSOR_GRAB)
+        if ev.button() == QtCore.Qt.MouseButton.LeftButton and self.selectionRectStart is not None:
+            self.finishVertexSelectionByRect(ev.modifiers())
+            self.selectionRectStart = None
+            self.selectionRect = None
+        if ev.button() == QtCore.Qt.MouseButton.LeftButton:
+            self.draggingSelectedVertices = False
         if self.movingShape:
             self.storeShapes()
             self.shapeMoved.emit()
@@ -384,6 +424,98 @@ class Canvas(QtWidgets.QWidget):
             pos = self.intersectionPoint(point, pos)
         shape.moveVertexBy(index, pos - point)
 
+    def boundedMoveSelectedVertices(self, pos):
+        if self.outOfPixmap(pos):
+            pos = self.intersectionPoint(self.prevPoint, pos)
+        dp = pos - self.prevPoint
+        if not dp:
+            return
+        for shape, idx in self.selectedVertices:
+            if idx >= len(shape.points):
+                continue
+            next_point = shape[idx] + dp
+            if self.outOfPixmap(next_point):
+                continue
+            shape.moveVertexBy(idx, dp)
+        self.prevPoint = pos
+
+    def setSelectedVertices(self, vertices):
+        uniq = []
+        seen = set()
+        for shape, idx in vertices:
+            if shape is None or idx is None:
+                continue
+            if idx < 0 or idx >= len(shape.points):
+                continue
+            marker = (id(shape), idx)
+            if marker not in seen:
+                seen.add(marker)
+                uniq.append((shape, idx))
+        self.selectedVertices = uniq
+
+    def clearShapeSelectionOnly(self):
+        for s in self.selectedShapes:
+            if s.selected:
+                s.selected = False
+        self.selectedShapes.clear()
+        if self.selectedShape:
+            self.selectedShape.selected = False
+            self.selectedShape = None
+            self.setHiding(False)
+            self.selectionChanged.emit(False)
+
+    def clearSelectedVertices(self):
+        self.selectedVertices = []
+
+    def hasSelectedVertexNear(self, pos):
+        for shape, idx in self.selectedVertices:
+            if idx >= len(shape.points):
+                continue
+            if distance(shape[idx] - pos) <= (self.epsilon / self.scale):
+                return True
+        return False
+
+    def isInsideSelectedVerticesBounds(self, pos):
+        if not self.selectedVertices:
+            return False
+        points = []
+        for shape, idx in self.selectedVertices:
+            if idx >= len(shape.points):
+                continue
+            points.append(shape[idx])
+        if not points:
+            return False
+        min_x = min(p.x() for p in points) - self.epsilon / self.scale
+        max_x = max(p.x() for p in points) + self.epsilon / self.scale
+        min_y = min(p.y() for p in points) - self.epsilon / self.scale
+        max_y = max(p.y() for p in points) + self.epsilon / self.scale
+        return min_x <= pos.x() <= max_x and min_y <= pos.y() <= max_y
+
+    def finishVertexSelectionByRect(self, modifiers=QtCore.Qt.KeyboardModifier.NoModifier):
+        if self.selectionRect is None:
+            return
+        rect = self.selectionRect.normalized()
+        selected = []
+        for shape in self.shapes:
+            if shape.is_generated_by_ai:
+                continue
+            if not self.isVisible(shape):
+                continue
+            for idx, point in enumerate(shape.points):
+                if rect.contains(point):
+                    selected.append((shape, idx))
+        current_selected = self.selectedVertices[:]
+        if modifiers == QtCore.Qt.KeyboardModifier.ShiftModifier:
+            next_selected = current_selected + selected
+        elif modifiers == QtCore.Qt.KeyboardModifier.ControlModifier:
+            remove_set = {(id(s), i) for s, i in selected}
+            next_selected = [(s, i) for s, i in current_selected if (id(s), i) not in remove_set]
+        else:
+            next_selected = selected
+        self.clearShapeSelectionOnly()
+        self.setSelectedVertices(next_selected)
+        self.update()
+
     def boundedMoveShape(self, shape, pos):
         if self.outOfPixmap(pos):
             return False  # No need to move
@@ -414,6 +546,7 @@ class Canvas(QtWidgets.QWidget):
         if self.selectedShape:
             self.selectedShape.selected = False
             self.selectedShape = None
+        self.clearSelectedVertices()
 
     def deSelectShape(self):
         for s in self.selectedShapes:
@@ -426,6 +559,7 @@ class Canvas(QtWidgets.QWidget):
             self.setHiding(False)
             self.selectionChanged.emit(False)
             self.update()
+        self.clearSelectedVertices()
 
     def deleteSelected(self):
         if self.selectedShape:
@@ -435,6 +569,7 @@ class Canvas(QtWidgets.QWidget):
             self.shapes.remove(self.selectedShape)
             self.storeShapes()
             self.selectedShape = None
+            self.clearSelectedVertices()
             self.update()
             return shape
 
@@ -498,6 +633,21 @@ class Canvas(QtWidgets.QWidget):
             self.line.paint(p)
         if self.selectedShapeCopy:
             self.selectedShapeCopy.paint(p)
+        if self.selectionRect is not None:
+            pen = QtGui.QPen(QtGui.QColor(255, 255, 0))
+            pen.setStyle(QtCore.Qt.PenStyle.DashLine)
+            pen.setWidth(max(1, int(round(1.0 / self.scale))))
+            p.setPen(pen)
+            p.drawRect(self.selectionRect.normalized())
+        if self.selectedVertices:
+            p.setPen(QtGui.QPen(QtGui.QColor(255, 255, 0)))
+            p.setBrush(QtGui.QColor(255, 255, 0, 180))
+            radius = max(2.0, 5.0 / self.scale)
+            for shape, idx in self.selectedVertices:
+                if idx >= len(shape.points):
+                    continue
+                point = shape.points[idx]
+                p.drawEllipse(point, radius, radius)
 
         p.end()
 
@@ -545,7 +695,15 @@ class Canvas(QtWidgets.QWidget):
                   (0, size.height())]
         x1, y1 = p1.x(), p1.y()
         x2, y2 = p2.x(), p2.y()
-        d, i, (x, y) = min(self.intersectingEdges((x1, y1), (x2, y2), points))
+        intersections = list(self.intersectingEdges((x1, y1), (x2, y2), points))
+        if not intersections:
+            # Fallback for edge cases where the segment does not intersect
+            # any border (e.g. degenerate segment, extreme floating error).
+            return QtCore.QPointF(
+                min(max(0, x2), size.width()),
+                min(max(0, y2), size.height()),
+            )
+        d, i, (x, y) = min(intersections)
         x3, y3 = points[i]
         x4, y4 = points[(i + 1) % 4]
         if (x, y) == (x1, y1):
@@ -615,6 +773,107 @@ class Canvas(QtWidgets.QWidget):
             self.update()
         elif key == QtCore.Qt.Key.Key_Return and self.canCloseShape():
             self.finalise()
+        elif key in (QtCore.Qt.Key.Key_Delete, QtCore.Qt.Key.Key_Backspace):
+            # Support deleting highlighted/selected vertices directly from canvas.
+            if not self.selectedVertices and self.selectedVertex():
+                self.setSelectedVertices([(self.hShape, self.hVertex)])
+            if self.deleteSelectedVertices():
+                self.shapeMoved.emit()
+                ev.accept()
+                return
+            ev.ignore()
+        else:
+            super(Canvas, self).keyPressEvent(ev)
+
+    def addPointByShortcut(self):
+        if not self.drawing() or not self.current:
+            return False
+        point = self.line[1] if len(self.line.points) > 1 else self.lastDrawingPos
+        if point is None:
+            return False
+        self.current.addPoint(point)
+        self.line[0] = self.current[-1]
+        if self.current.isClosed():
+            self.finalise()
+        self.update()
+        return True
+
+    def simplifyShapePoints(self, shape, min_point_distance=2.0, rdp_epsilon=1.5, max_passes=3, epsilon_scale=1.6):
+        if shape is None or len(shape.points) < 4:
+            return False, 0
+        reduced_total = 0
+        distance_val = float(min_point_distance)
+        epsilon_val = float(rdp_epsilon)
+        for _ in range(max(1, int(max_passes))):
+            points = np.array([[p.x(), p.y()] for p in shape.points], dtype=np.float32)
+            if len(points) < 4:
+                break
+            filtered = [points[0]]
+            min_dist2 = distance_val * distance_val
+            for point in points[1:]:
+                if np.sum((point - filtered[-1]) ** 2) >= min_dist2:
+                    filtered.append(point)
+            if len(filtered) < 3:
+                break
+            contour = np.array(filtered, dtype=np.float32).reshape(-1, 1, 2)
+            approx = cv2.approxPolyDP(contour, epsilon_val, True)
+            if approx is None or len(approx) < 3:
+                break
+            new_points = [QtCore.QPointF(float(p[0][0]), float(p[0][1])) for p in approx]
+            if len(new_points) >= len(shape.points):
+                epsilon_val *= float(epsilon_scale)
+                distance_val *= 1.2
+                continue
+            prev_count = len(shape.points)
+            shape.setPoints(new_points)
+            reduced_total += (prev_count - len(new_points))
+            if len(new_points) <= 3:
+                break
+            epsilon_val *= 1.08
+            distance_val *= 1.05
+        return reduced_total > 0, reduced_total
+
+    def simplifySelectedShapes(self, min_point_distance=2.0, rdp_epsilon=1.5, max_passes=3, epsilon_scale=1.6):
+        target_shapes = self.selectedShapes[:] if self.selectedShapes else ([self.selectedShape] if self.selectedShape else [])
+        changed = False
+        reduced_total = 0
+        changed_shapes = 0
+        for shape in target_shapes:
+            if shape is None or shape.is_generated_by_ai:
+                continue
+            shape_changed, reduced = self.simplifyShapePoints(
+                shape,
+                min_point_distance=min_point_distance,
+                rdp_epsilon=rdp_epsilon,
+                max_passes=max_passes,
+                epsilon_scale=epsilon_scale,
+            )
+            if shape_changed:
+                changed = True
+                changed_shapes += 1
+                reduced_total += reduced
+        if changed:
+            self.storeShapes()
+            self.shapeMoved.emit()
+            self.update()
+        return changed, changed_shapes, reduced_total
+
+    def deleteSelectedVertices(self):
+        if not self.selectedVertices:
+            return False
+        by_shape = {}
+        for shape, idx in self.selectedVertices:
+            by_shape.setdefault(shape, set()).add(idx)
+        changed = False
+        for shape, indices in by_shape.items():
+            if shape.is_generated_by_ai:
+                continue
+            changed = shape.removeVertices(indices) or changed
+        if changed:
+            self.clearSelectedVertices()
+            self.storeShapes()
+            self.update()
+        return changed
 
     def setLastLabel(self, text):
         assert text
@@ -644,10 +903,12 @@ class Canvas(QtWidgets.QWidget):
     def loadPixmap(self, pixmap):
         self.pixmap = pixmap
         self.shapes = []
+        self.clearSelectedVertices()
         self.repaint()
 
     def loadShapes(self, shapes):
         self.shapes = list(shapes)
+        self.clearSelectedVertices()
         self.storeShapes()
         self.current = None
         self.repaint()
@@ -704,4 +965,7 @@ class Canvas(QtWidgets.QWidget):
         self.restoreCursor()
         self.pixmap = None
         self.shapesBackups = []
+        self.clearSelectedVertices()
+        self.selectionRect = None
+        self.selectionRectStart = None
         self.update()
