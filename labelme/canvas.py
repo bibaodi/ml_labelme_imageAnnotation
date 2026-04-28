@@ -28,6 +28,7 @@ class Canvas(QtWidgets.QWidget):
     selectionChanged = QtCore.Signal(bool)
     shapeMoved = QtCore.Signal()
     drawingPolygon = QtCore.Signal(bool)
+    deleteShapeRequested = QtCore.Signal()
 
     CREATE, EDIT = 0, 1
 
@@ -781,7 +782,9 @@ class Canvas(QtWidgets.QWidget):
                 self.shapeMoved.emit()
                 ev.accept()
                 return
-            ev.ignore()
+            self.deleteShapeRequested.emit()
+            ev.accept()
+            return
         else:
             super(Canvas, self).keyPressEvent(ev)
 

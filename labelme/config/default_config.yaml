@@ -17,6 +17,7 @@ shortcuts:
 
   open_next: D
   open_prev: A
+  toggle_play: Space
 
   zoom_in: Ctrl++
   zoom_out: Ctrl+-
@@ -43,8 +44,7 @@ shortcuts:
   copy_shape: Ctrl+C
   paste_shape: Ctrl+V
   select_all_shapes: Ctrl+A
-  insert_point_with_key: Space
-  simplify_points: Ctrl+Shift+R
+  simplify_points: Ctrl+R
   shortcut_0: 0
   shortcut_1: 1
   shortcut_2: 2

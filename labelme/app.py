@@ -428,6 +428,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.timer_interval = 100
         self.timer = QtCore.QTimer(self)
         self.timer.timeout.connect(self.openNextImg)
+        self.quick_edit_mode = False
         # Main widgets and related state.
         self.labelDialog = LabelDialog(
             parent=self,
@@ -522,6 +523,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.canvas.shapeMoved.connect(self.setDirty)
         self.canvas.selectionChanged.connect(self.shapesSelectionChanged)
         self.canvas.drawingPolygon.connect(self.toggleDrawingSensitive)
+        self.canvas.deleteShapeRequested.connect(self.deleteSelectedShape)
 
         self.setCentralWidget(scrollArea)
 
@@ -549,13 +551,18 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         openPrevImg = action(u'上一张图', self.openPrevImg,
                              shortcuts['open_prev'], 'prev', u'Open Prev', enabled=False)
 
-        stopAutoPlay = action(u'停止播放',
-                         functools.partial(self._stopTimer), None,
-                         icon='pause_play', tip='Stop Auto Play', enabled=False)
-
-        startAutoPlay = action(u'开始播放',
-                         functools.partial(self._startTimer), None,
-                         icon='start_play', tip='Start Auto Play', enabled=False)
+        toggleAutoPlay = action(
+            u'播放/停止切换',
+            self.toggleAutoPlay,
+            shortcuts.get('toggle_play'),
+            'start_play',
+            'Toggle auto play',
+            enabled=False
+        )
+        toggleAutoPlay.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.shortcutToggleAutoPlay = QtGui.QShortcut(QtGui.QKeySequence(shortcuts.get('toggle_play')), self)
+        self.shortcutToggleAutoPlay.setContext(Qt.ShortcutContext.WindowShortcut)
+        self.shortcutToggleAutoPlay.activated.connect(self.handleToggleAutoPlayShortcut)
 
         save = action(u'保存', self.saveFile, shortcuts['save'], 'save',
                       'Save labels to file', enabled=False)
@@ -579,8 +586,9 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                           'Move and edit polygons', enabled=True)
 
         delete = action(u'删除多边形', self.deleteSelectedByContext,
-                        shortcuts['delete_polygon'], 'cancel',
+                        [shortcuts['delete_polygon'], 'Backspace'], 'cancel',
                         'Delete', enabled=False)
+        delete.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         simplifyPoints = action(
             u'简化轮廓点',
             self.simplifySelectedPolygonPoints,
@@ -589,15 +597,6 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             'Simplify selected polygon points',
             enabled=False
         )
-        insertPointWithKey = action(
-            u'按键插点',
-            self.insertPointByShortcut,
-            shortcuts.get('insert_point_with_key'),
-            'apply',
-            'Insert point at cursor while drawing',
-            enabled=False
-        )
-        insertPointWithKey.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         menu_copy = action(u'复制多边形', self.copySelectedShape,
                       shortcuts['duplicate_polygon'], 'copy',
                       'Create a duplicate of the selected polygon',
@@ -767,6 +766,14 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                       'edit', 'Modify the label of the selected polygon',
                       enabled=False)
         self.editButton.setDefaultAction(edit)
+        editAssistMode = action(
+            u'编辑模式',
+            self.toggleEditingAssistMode,
+            icon='edit',
+            tip='启用后减少编辑过程中的确认步骤',
+            checkable=True,
+            enabled=True,
+        )
 
         shapeLineColor = action(
             u'多边形线条颜色', self.chshapeLineColor, icon='color-line',
@@ -790,7 +797,9 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             save=save, saveAs=saveAs, open=open_, close=close,
             lineColor=color1, fillColor=color2,
             delete=delete, edit=edit, copy=menu_copy,
-            simplifyPoints=simplifyPoints, insertPointWithKey=insertPointWithKey,
+            editAssistMode=editAssistMode,
+            simplifyPoints=simplifyPoints,
+            toggleAutoPlay=toggleAutoPlay,
             undoLastPoint=undoLastPoint, undo=undo,
             createMode=createMode, editMode=editMode,
             shapeLineColor=shapeLineColor, shapeFillColor=shapeFillColor,
@@ -799,7 +808,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             zoomActions=zoomActions,
             fileMenuActions=(open_, opendir, save, saveAs, close, quit),
             tool=(),
-            editMenu=(edit, menu_copy, delete, simplifyPoints, None,
+            editMenu=(editAssistMode, None, edit, menu_copy, delete, simplifyPoints, None,
                       undo, undoLastPoint, None,
                       copyShapesToClipboard, pasteShapesFromClipboard, selectAllPolygons, None,
                       color1, color2),
@@ -809,8 +818,8 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 undo, undoLastPoint,
             ),
             onLoadActive=(close, createMode, editMode,
-                          openPrevImg, openNextImg, stopAutoPlay, startAutoPlay,
-                          insertPointWithKey),
+                          openPrevImg, openNextImg,
+                          toggleAutoPlay),
 
             onShapesPresent=(saveAs, hideAll, showAll, hideOneType_AiPrediction, showOneType_AiPrediction,
                              hideOneType_humanLabel, showOneType_humanLabel,
@@ -852,7 +861,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         addActions(self.menus.menu_ai,
                    (useAiPredictor, useAiApproximate, useAiAutoDoppler, usePredictionAsAnnotation,
                     useAiImageCLAHE, showHeatMapImage, None, ai_setting, None))
-        addActions(self.menus.menu_play, (openPrevImg, openNextImg, startAutoPlay, stopAutoPlay,
+        addActions(self.menus.menu_play, (openPrevImg, openNextImg, toggleAutoPlay,
                                           timer_interval_setting, None))
         self.menus.file.aboutToShow.connect(self.updateFileMenu)
 
@@ -867,15 +876,18 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             self.actions.tool = (
                 open_, opendir, openNextImg, openPrevImg, save,
                 None, createMode, menu_copy, delete, editMode, undo, None,
-                zoomIn, zoom, zoomOut, fitWindow, fitWidth, None, usePredictionAsAnnotation, startAutoPlay, stopAutoPlay)
+                zoomIn, zoom, zoomOut, fitWindow, fitWidth, None, usePredictionAsAnnotation, toggleAutoPlay)
         else:
             self.actions.tool = (
                 open_, opendir, openNextImg, openPrevImg, save,
                 None, createMode, menu_copy, delete, editMode, undo, None,
-                zoomIn, zoom, zoomOut, fitWindow, fitWidth, None, startAutoPlay, stopAutoPlay)
+                zoomIn, zoom, zoomOut, fitWindow, fitWidth, None, toggleAutoPlay)
 
         self.statusBar().showMessage('%s started.' % __appname__)
         self.statusBar().show()
+        self.editModeStatusLabel = QtWidgets.QLabel()
+        self.statusBar().addPermanentWidget(self.editModeStatusLabel)
+        self.updateEditingModeStatus()
 
         # Application state.
         self.image = QtGui.QImage()
@@ -1071,11 +1083,6 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.actions.editMode.setEnabled(not drawing)
         self.actions.undoLastPoint.setEnabled(drawing)
         self.actions.undo.setEnabled(not drawing)
-        self.actions.insertPointWithKey.setEnabled(drawing)
-
-    def insertPointByShortcut(self):
-        if self.canvas.addPointByShortcut():
-            self.setDirty()
 
     def simplifySelectedPolygonPoints(self):
         point_cfg = self._config.get('point_edit_config', {})
@@ -1489,6 +1496,46 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
     def _stopTimer(self):
         self.timer.stop()
+
+    def toggleAutoPlay(self, _value=False):
+        if self.timer.isActive():
+            self._stopTimer()
+            return
+        self._startTimer()
+
+    def handleToggleAutoPlayShortcut(self):
+        if hasattr(self, 'actions') and not self.actions.toggleAutoPlay.isEnabled():
+            return
+        self.toggleAutoPlay()
+
+    def updateEditingModeStatus(self):
+        if self.quick_edit_mode:
+            self.editModeStatusLabel.setText(u'编辑模式: 开启(自动保存)')
+        else:
+            self.editModeStatusLabel.setText(u'编辑模式: 关闭')
+
+    def toggleEditingAssistMode(self, checked=False):
+        checked = bool(checked)
+        if checked:
+            yes = QtWidgets.QMessageBox.StandardButton.Yes
+            no = QtWidgets.QMessageBox.StandardButton.No
+            msg = u'开启后，修改将自动保存修改，无法撤回。是否继续？'
+            answer = QtWidgets.QMessageBox.warning(
+                self,
+                u'编辑模式确认',
+                msg,
+                yes | no,
+                no,
+            )
+            if answer != yes:
+                self.actions.editAssistMode.blockSignals(True)
+                self.actions.editAssistMode.setChecked(False)
+                self.actions.editAssistMode.blockSignals(False)
+                self.quick_edit_mode = False
+                self.updateEditingModeStatus()
+                return
+        self.quick_edit_mode = checked
+        self.updateEditingModeStatus()
 
     def toggleTextOnPolygons(self):
         Shape.label_text_on_polygon = not Shape.label_text_on_polygon
@@ -1916,6 +1963,9 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
     def mayContinue(self):
         if not self.dirty:
             return True
+        if self.quick_edit_mode:
+            self.saveFile()
+            return not self.dirty
         mb = QtWidgets.QMessageBox
         msg = 'Save annotations to "{}" before closing?'.format(self.filename)
         answer = mb.question(self,
@@ -1961,18 +2011,19 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         yes, no = QtWidgets.QMessageBox.StandardButton.Yes, QtWidgets.QMessageBox.StandardButton.No
         msg = 'You are about to permanently delete this polygon, ' \
               'proceed anyway?'
-        if yes == QtWidgets.QMessageBox.warning(self, 'Attention', msg,
-                                                yes | no):
-            count = len(self.canvas.selectedShapes)
-            for i in range(count):
-                logger.info("item in i={0} is going to be deleted".format(i))
-                self.canvas.selectedShape = self.canvas.selectedShapes[0]
-                self.remLabel(self.canvas.deleteSelected())
-            self.setDirty()
-            self.shapeSelectionChanged(False)  # disable delete/copy button
-            if self.noShapes():
-                for action in self.actions.onShapesPresent:
-                    action.setEnabled(False)
+        if not self.quick_edit_mode:
+            if yes != QtWidgets.QMessageBox.warning(self, 'Attention', msg, yes | no):
+                return
+        count = len(self.canvas.selectedShapes)
+        for i in range(count):
+            logger.info("item in i={0} is going to be deleted".format(i))
+            self.canvas.selectedShape = self.canvas.selectedShapes[0]
+            self.remLabel(self.canvas.deleteSelected())
+        self.setDirty()
+        self.shapeSelectionChanged(False)  # disable delete/copy button
+        if self.noShapes():
+            for action in self.actions.onShapesPresent:
+                action.setEnabled(False)
 
     def chshapeLineColor(self):
         color = self.colorDialog.getColor(
