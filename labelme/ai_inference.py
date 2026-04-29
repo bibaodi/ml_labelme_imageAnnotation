@@ -260,9 +260,9 @@ def prune_components(img, min_area_per=0.002, deep_prune=True):
         areas = np.array([cv2.contourArea(c) for c in contours])
         area_idx = np.argsort(areas)[::-1]
         areas = areas[area_idx]
-        sorted_contours = np.array([c for c in contours])[area_idx]
+        sorted_contours = [contours[i] for i in area_idx]
         # get rid of small contours
-        sorted_contours = np.array(sorted_contours)[areas >= min_area]
+        sorted_contours = [c for c, a in zip(sorted_contours, areas[area_idx]) if a >= min_area]
 
         if deep_prune:
             # keep no more than two boxes
