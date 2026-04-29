@@ -10,6 +10,9 @@ class ZoomWidget(QtWidgets.QSpinBox):
         self.setButtonSymbols(QtWidgets.QAbstractSpinBox.NoButtons)
         self.setRange(1, 500)
         self.setSuffix(' %')
+        # Avoid stealing keyboard focus from the main window/canvas,
+        # so global shortcuts keep working.
+        self.setFocusPolicy(QtCore.Qt.FocusPolicy.NoFocus)
         self.setValue(value)
         self.setToolTip('Zoom Level')
         self.setStatusTip(self.toolTip())
