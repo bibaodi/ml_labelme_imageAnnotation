@@ -5,11 +5,11 @@ from qtpy import QtWidgets
 
 
 class AiParameterWindow(QtWidgets.QDialog):
-    def __init__(self, whole_config):
+    def __init__(self, config):
         super(AiParameterWindow, self).__init__()
-        self.whole_config = whole_config
-        self.ai_models = self.whole_config.setdefault('ai_models', {})
-        self.active_model_name = self.whole_config.get('active_ai_model', 'carotid')
+        self.config = config
+        self.ai_models = self.config.setdefault('ai_models', {})
+        self.active_model_name = self.config.get('active_ai_model', 'carotid')
         self._threshold_widgets = []
         self.initUI()
 
@@ -35,7 +35,7 @@ class AiParameterWindow(QtWidgets.QDialog):
         model_names = sorted(self.ai_models.keys())
         if not model_names:
             model_names = [self.active_model_name]
-            self.ai_models[self.active_model_name] = copy.deepcopy(self.whole_config.get('ai_config', {}))
+            self.ai_models[self.active_model_name] = copy.deepcopy(self.config.get('ai_config', {}))
         self.modelCombo.addItems(model_names)
         if self.active_model_name in model_names:
             self.modelCombo.setCurrentText(self.active_model_name)
@@ -45,7 +45,7 @@ class AiParameterWindow(QtWidgets.QDialog):
     def _get_current_model_config(self):
         model_name = self.modelCombo.currentText()
         if model_name not in self.ai_models:
-            self.ai_models[model_name] = copy.deepcopy(self.whole_config.get('ai_config', {}))
+            self.ai_models[model_name] = copy.deepcopy(self.config.get('ai_config', {}))
         return self.ai_models[model_name]
 
     def onModelChanged(self, _text):
@@ -110,7 +110,7 @@ class AiParameterWindow(QtWidgets.QDialog):
         if self.videoEdit.text() and os.path.isfile(self.videoEdit.text()):
             model_cfg['model_file'] = self.videoEdit.text()
         self.ai_models[model_name] = model_cfg
-        self.whole_config['active_ai_model'] = model_name
-        self.whole_config['ai_config'].update(copy.deepcopy(model_cfg))
+        self.config['active_ai_model'] = model_name
+        self.config['ai_config'].update(copy.deepcopy(model_cfg))
         self.close()
         return
