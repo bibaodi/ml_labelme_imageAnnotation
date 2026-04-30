@@ -48,8 +48,16 @@ def imagedata_binary2ndarray(image_binary: bytes):
     :param image_binary: 图片文件的二进制流
     :return: numpy格式图片
     """
+    if image_binary is None:
+        return None
     img_array = np.asarray(bytearray(image_binary), dtype=np.uint8)
-    image_ndarray = cv2.imdecode(img_array, cv2.IMREAD_GRAYSCALE)
+    image_ndarray = cv2.imdecode(img_array, cv2.IMREAD_UNCHANGED)
+    if image_ndarray is None:
+        return None
+    if len(image_ndarray.shape) == 3:
+        image_ndarray = cv2.cvtColor(image_ndarray, cv2.COLOR_BGR2GRAY)
+    if image_ndarray.dtype != np.uint8:
+        image_ndarray = cv2.normalize(image_ndarray, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
     return image_ndarray
 
 
@@ -59,6 +67,10 @@ def imagedata_ndarray2binary(image_ndarray):
     :param image_ndarray: ndarray格式的图片
     :return: 二进制流图片
     """
+    if image_ndarray is None:
+        return None
+    if image_ndarray.dtype != np.uint8:
+        image_ndarray = cv2.normalize(image_ndarray, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
     ret, image_binary = cv2.imencode('.png', image_ndarray)
     if ret == True:
         return image_binary
@@ -130,6 +142,10 @@ def image_do_clahe(ori_img):
     :param ori_img: 原始图片 ndarray
     :return: 均衡化处理后的图片 ndarray
     """
+    if ori_img is None:
+        return None
+    if ori_img.dtype != np.uint8:
+        ori_img = cv2.normalize(ori_img, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
     clahe = cv2.createCLAHE(clipLimit=1.5, tileGridSize=(7, 7))
     img = clahe.apply(ori_img)
     return img
@@ -145,8 +161,9 @@ class ImagePreProcess(object):
         self.origin_size = None
         if image_data is not None:
             self.image_origin = imagedata_binary2ndarray(image_data)
-            self.origin_size = self.image_origin.shape
-            log.info(f"image origin shape:{self.origin_size}")
+            if self.image_origin is not None:
+                self.origin_size = self.image_origin.shape
+                log.info(f"image origin shape:{self.origin_size}")
 
     def crop_image(self, ori_img):
         img = crop_image(ori_img)
@@ -258,16 +275,18 @@ def prune_components(img, min_area_per=0.002, deep_prune=True):
 
         # sort contours by area
         areas = np.array([cv2.contourArea(c) for c in contours])
+        if len(areas) == 0:
+            continue
         area_idx = np.argsort(areas)[::-1]
         areas = areas[area_idx]
         sorted_contours = [contours[i] for i in area_idx]
         # get rid of small contours
-        sorted_contours = [c for c, a in zip(sorted_contours, areas[area_idx]) if a >= min_area]
+        sorted_contours = [c for c, a in zip(sorted_contours, areas) if a >= min_area]
 
         if deep_prune:
             # keep no more than two boxes
             if len(sorted_contours) > 1:
-                keep_areas = areas[areas > min_area]
+                keep_areas = [a for a in areas if a >= min_area]
                 ratio = keep_areas[1] / keep_areas[0]
                 sorted_contours = sorted_contours[:2] if ratio > 0.3 else [sorted_contours[0]]
 
@@ -409,7 +428,7 @@ class ImagePostProcess(object):
 
 
 class PredictImage(object):
-    def __init__(self, model_file, model_desc_file, labellist, threshs):
+    def __init__(self, model_file, model_desc_file, labellist, threshs, heatmap_target=None):
         valid_path = lambda x: (True if x and isinstance(x, str) and os.path.isfile(x) else False)
         self.model_file = model_file if valid_path(model_file) else None
         self.model_desc_file = model_desc_file if valid_path(model_desc_file) else None
@@ -420,13 +439,22 @@ class PredictImage(object):
         self.output_data = None
         self.img_pre_obj = None
         self.img_post_obj = None
+        self.heatmap_target = heatmap_target
         if self.model_file:
             self.interpreter = self.init_model(self.model_file)
             output_details = self.interpreter.get_output_details()
-            if 3 == output_details[0]['shape'][-1]:
-                threshs = [threshs[0], threshs[2], threshs[3]]  # JV may not exist
-                labellist = ['颈动脉:CA', '斑块:Plaque', '_background_']
-            if output_details[0]['shape'][-1] != len(threshs):
+            output_channels = int(output_details[0]['shape'][-1])
+            labellist = list(labellist) if isinstance(labellist, list) else []
+            threshs = list(threshs) if isinstance(threshs, list) else []
+            if len(labellist) < output_channels:
+                missing_count = output_channels - len(labellist)
+                labellist.extend([f'class_{i}' for i in range(missing_count)])
+            if len(threshs) < output_channels:
+                missing_count = output_channels - len(threshs)
+                threshs.extend([0.2] * missing_count)
+            labellist = labellist[:output_channels]
+            threshs = threshs[:output_channels]
+            if len(threshs) != output_channels:
                 log.error("threshs' count  must be equal to output channels' count!")
                 return
         else:
@@ -453,6 +481,8 @@ class PredictImage(object):
         img_pre_obj = ImagePreProcess(image_data)
         self.img_pre_obj = img_pre_obj
         img = img_pre_obj.process_image(do_clahe=do_clahe, model_input_size=input_shape[1])
+        if img is None:
+            return -1, "invalid image data for preprocess"
         input_data = img
         try:
             interpreter.set_tensor(input_details[0]['index'], input_data[None].astype(np.float32))
@@ -491,16 +521,21 @@ class PredictImage(object):
     def get_heatmap(self, target="Plaque"):
         output_data = self.output_data
         img_pre_obj = self.img_pre_obj
+        if output_data is None or img_pre_obj is None:
+            return None
+        if self.heatmap_target:
+            target = self.heatmap_target
 
         base_img = img_pre_obj.crop_image(img_pre_obj.image_origin)
         base_img = cv2.cvtColor(base_img, cv2.COLOR_GRAY2BGR)
         heatmap_image = base_img
-        if "Plaque" == target:
-            channel_index = -2
-        elif "CA" == target:
-            channel_index = 0
-        else:
-            channel_index = -1
+        channel_index = 0
+        for idx, label in enumerate(self.labellist or []):
+            if target in label or label in target:
+                channel_index = idx
+                break
+        if channel_index >= output_data.shape[-1]:
+            channel_index = output_data.shape[-1] - 1
         try:
             plaque_predict_data = output_data[:, :, channel_index]
             plaque_predict_data[plaque_predict_data < 0.001] = 0

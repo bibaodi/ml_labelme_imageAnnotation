@@ -1,0 +1,8 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<AiModel key="thyNoduGlandV08" tflite="true" name="thyroid Nodules+gland efficientUnet with augmentation add dropout" size="224" CLAHE="true" desc="thyroid Nodules and gland trained with 19 handheld device data evaluated" version="300" updated_time="260323">
+	<Locator file="model_efun_segThyNoduGland_hh19_sz224_v09.260323.tflite">
+		<Segment key="Lesion" threshold="0.26" visible="true" color="#4000FF00"/>
+		<Segment key="Gland" threshold="0.26" visible="true" color="#40FFC0CB"/>
+		<Segment key="Background" threshold="0.25" visible="false"/>
+	</Locator>
+</AiModel>

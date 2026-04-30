@@ -1,35 +1,61 @@
 import os
+import copy
 
 from qtpy import QtWidgets
-
-from labelme import logger
 
 
 class AiParameterWindow(QtWidgets.QDialog):
     def __init__(self, config):
         super(AiParameterWindow, self).__init__()
-        self.model_is_plaque = False
         self.config = config
+        self.ai_models = self.config.setdefault('ai_models', {})
+        self.active_model_name = self.config.get('active_ai_model', 'carotid')
+        self._threshold_widgets = []
         self.initUI()
 
     def initUI(self):
-        grid = QtWidgets.QGridLayout()
-        grid.setSpacing(10)
-        self.initVideoFileUI(grid)
-        self.initThresholdsUI(grid)
+        self.grid = QtWidgets.QGridLayout()
+        self.grid.setSpacing(10)
+        self.initModelSelectorUI(self.grid)
+        self.initVideoFileUI(self.grid)
+        self.modelCombo.currentTextChanged.connect(self.onModelChanged)
+        self.initThresholdsUI(self.grid)
         self.labelstartButton = QtWidgets.QPushButton(u"确定")
         self.labelstartButton.clicked.connect(self.apply_ai_parameter)
-        grid.addWidget(self.labelstartButton, 8, 1)
-        self.setLayout(grid)
-        self.resize(500, 350)
+        self.grid.addWidget(self.labelstartButton, 100, 1)
+        self.setLayout(self.grid)
+        self.resize(560, 420)
         self.setWindowTitle(u'AI参数设置')
         self.setModal(True)
         self.show()
 
+    def initModelSelectorUI(self, grid):
+        model_label = QtWidgets.QLabel(u'模型配置')
+        self.modelCombo = QtWidgets.QComboBox()
+        model_names = sorted(self.ai_models.keys())
+        if not model_names:
+            model_names = [self.active_model_name]
+            self.ai_models[self.active_model_name] = copy.deepcopy(self.config.get('ai_config', {}))
+        self.modelCombo.addItems(model_names)
+        if self.active_model_name in model_names:
+            self.modelCombo.setCurrentText(self.active_model_name)
+        grid.addWidget(model_label, 0, 0)
+        grid.addWidget(self.modelCombo, 0, 1, 1, 3)
+
+    def _get_current_model_config(self):
+        model_name = self.modelCombo.currentText()
+        if model_name not in self.ai_models:
+            self.ai_models[model_name] = copy.deepcopy(self.config.get('ai_config', {}))
+        return self.ai_models[model_name]
+
+    def onModelChanged(self, _text):
+        model_cfg = self._get_current_model_config()
+        self.videoEdit.setText(model_cfg.get('model_file', ''))
+        self.rebuildThresholdsUI(model_cfg)
+
     def initVideoFileUI(self, grid):
         videoLabel = QtWidgets.QLabel(u'模型文件')
         self.videoEdit = QtWidgets.QLineEdit()
-        self.videoEdit.setText(self.config['model_file'])
         self.videoEdit.setReadOnly(True)
         videofileButton = QtWidgets.QPushButton(u"选择")
         grid.addWidget(videoLabel, 1, 0)
@@ -43,58 +69,48 @@ class AiParameterWindow(QtWidgets.QDialog):
         spinbox_threshold.setDecimals(6)
         return spinbox_threshold
 
-    def initThresholdsUI(self, grid):
-        str_ca, str_plaque, suffix = 'CA', 'Plaque', u'阈值'
-        thresh_ca = 0
-        thresh_plaque = 0
-        for label_str, label_thresh in zip(self.config['labellist'], self.config['thresholds']):
-            if 'background' in label_str:
-                continue
-            if str_ca in label_str:
-                thresh_ca = label_thresh
-            elif str_plaque in label_str:
-                thresh_plaque = label_thresh
-        if thresh_ca * thresh_plaque > 0:
-            self.model_is_plaque = True
-        label_threshold_ca = QtWidgets.QLabel(str_ca+suffix)
-        label_threshold_plaque = QtWidgets.QLabel(str_plaque+suffix)
-        self.spinbox_threshold_ca = self.createThresholdSpinbox()
-        self.spinbox_threshold_ca.setValue(thresh_ca)
-        self.spinbox_threshold_plaque = self.createThresholdSpinbox()
-        self.spinbox_threshold_plaque.setValue(thresh_plaque)
+    def initThresholdsUI(self, _grid):
+        self.thresholdRoot = QtWidgets.QWidget()
+        self.thresholdLayout = QtWidgets.QFormLayout(self.thresholdRoot)
+        self.grid.addWidget(self.thresholdRoot, 2, 0, 20, 5)
+        self.onModelChanged(self.modelCombo.currentText())
 
-        grid.addWidget(label_threshold_ca, 2, 0)
-        grid.addWidget(self.spinbox_threshold_ca, 2, 1)
-        grid.addWidget(label_threshold_plaque, 3, 0)
-        grid.addWidget(self.spinbox_threshold_plaque, 3, 1)
-        if not self.model_is_plaque:
-            label_threshold_ca.setVisible(self.model_is_plaque)
-            label_threshold_plaque.setVisible(self.model_is_plaque)
-            self.spinbox_threshold_ca.setVisible(self.model_is_plaque)
-            self.spinbox_threshold_plaque.setVisible(self.model_is_plaque)
+    def rebuildThresholdsUI(self, model_cfg):
+        while self.thresholdLayout.rowCount():
+            self.thresholdLayout.removeRow(0)
+        self._threshold_widgets = []
+        labels = model_cfg.get('labellist', [])
+        thresholds = list(model_cfg.get('thresholds', []))
+        if len(thresholds) < len(labels):
+            thresholds += [0.2] * (len(labels) - len(thresholds))
+        for i, label_str in enumerate(labels):
+            if 'background' in label_str.lower():
+                continue
+            spinbox = self.createThresholdSpinbox()
+            spinbox.setValue(float(thresholds[i]))
+            self._threshold_widgets.append((i, label_str, spinbox))
+            self.thresholdLayout.addRow(QtWidgets.QLabel(f"{label_str}阈值"), spinbox)
 
     def videofileButtonClicked(self):
         fname = QtWidgets.QFileDialog.getOpenFileName(self, 'TFLite模型文件', '', 'TFLite Files(*.tflite);;All Files(*.*)')
-        if fname[0]:
-            if os.path.exists(fname[0]):
-                self.videoEdit.setText(fname[0])
+        if fname[0] and os.path.exists(fname[0]):
+            self.videoEdit.setText(fname[0])
         return fname[0]
 
     def apply_ai_parameter(self):
-        v = self.spinbox_threshold_ca.value()
-        p = self.spinbox_threshold_plaque.value()
-        msg = f"CA: {type(v)}, {v}; Plaque: {p}"
-        logger.debug(msg)
-        str_ca, str_plaque, suffix = 'CA', 'Plaque', u'阈值'
-        for i in range(len(self.config['labellist'])):
-            label_str = self.config['labellist'][i]
-            if 'background' in label_str:
-                continue
-            if str_ca in label_str:
-                self.config['thresholds'][i] = v
-            elif str_plaque in label_str:
-                self.config['thresholds'][i] = p
+        model_name = self.modelCombo.currentText()
+        model_cfg = self._get_current_model_config()
+        thresholds = list(model_cfg.get('thresholds', []))
+        labels = model_cfg.get('labellist', [])
+        if len(thresholds) < len(labels):
+            thresholds += [0.2] * (len(labels) - len(thresholds))
+        for i, _label, spinbox in self._threshold_widgets:
+            thresholds[i] = spinbox.value()
+        model_cfg['thresholds'] = thresholds
         if self.videoEdit.text() and os.path.isfile(self.videoEdit.text()):
-            self.config['model_file'] = self.videoEdit.text()
+            model_cfg['model_file'] = self.videoEdit.text()
+        self.ai_models[model_name] = model_cfg
+        self.config['active_ai_model'] = model_name
+        self.config['ai_config'].update(copy.deepcopy(model_cfg))
         self.close()
         return

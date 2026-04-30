@@ -17,6 +17,7 @@ shortcuts:
 
   open_next: D
   open_prev: A
+  toggle_play: Space
 
   zoom_in: Ctrl++
   zoom_out: Ctrl+-
@@ -43,6 +44,7 @@ shortcuts:
   copy_shape: Ctrl+C
   paste_shape: Ctrl+V
   select_all_shapes: Ctrl+A
+  simplify_points: Ctrl+R
   shortcut_0: 0
   shortcut_1: 1
   shortcut_2: 2
@@ -63,3 +65,27 @@ ai_config:
   #thresholds: [0.5, 0.26, 0.1, 0.26, 05, 05]
   labellist: ['颈动脉:CA', '颈静脉:JV', '斑块:Plaque', '_background_']
   thresholds: [0.1, 0.26, 0.001, 0.26]
+  heatmap_target: '斑块:Plaque'
+
+active_ai_model: carotid
+ai_models:
+  carotid:
+    epsilon: 0.01
+    model_desc_file: "plaq_v5.0_total.xml"
+    model_file: "plaque7.0full191012.tflite"
+    labellist: ['颈动脉:CA', '颈静脉:JV', '斑块:Plaque', '_background_']
+    thresholds: [0.1, 0.26, 0.001, 0.26]
+    heatmap_target: '斑块:Plaque'
+  thyroid:
+    epsilon: 0.01
+    model_desc_file: "model_efun_segThyNoduGland_hh19_sz224_v09.260323.xml"
+    model_file: "model_efun_segThyNoduGland_hh19_sz224_v09.260323.tflite"
+    labellist: ['甲状腺:Thyroid', '结节:Nodule', '_background_']
+    thresholds: [0.2, 0.2, 0.26]
+    heatmap_target: '结节:Nodule'
+
+point_edit_config:
+  min_point_distance: 2.8
+  rdp_epsilon: 2.2
+  max_passes: 4
+  epsilon_scale: 1.6

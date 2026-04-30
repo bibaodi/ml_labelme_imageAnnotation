@@ -60,6 +60,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         if config is None:
             config = get_config()
         self._config = config
+        self.ensure_ai_model_profiles()
         self.multicolor = MultiColor()
         self.ai_config = ai.ai_config
         self.contours = None
@@ -76,6 +77,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.timer_interval = 100
         self.timer = QtCore.QTimer(self)
         self.timer.timeout.connect(self.openNextImg)
+        self.quick_edit_mode = False
         # Main widgets and related state.
         self.labelDialog = LabelDialog(
             parent=self,
@@ -172,6 +174,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.canvas.shapeMoved.connect(self.setDirty)
         self.canvas.selectionChanged.connect(self.shapesSelectionChanged)
         self.canvas.drawingPolygon.connect(self.toggleDrawingSensitive)
+        self.canvas.deleteShapeRequested.connect(self.deleteSelectedShape)
 
         self.setCentralWidget(scrollArea)
 
@@ -199,13 +202,18 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         openPrevImg = action(u'上一张图', self.openPrevImg,
                              shortcuts['open_prev'], 'prev', u'Open Prev', enabled=False)
 
-        stopAutoPlay = action(u'停止播放',
-                         functools.partial(self._stopTimer), None,
-                         icon='pause_play', tip='Stop Auto Play', enabled=False)
-
-        startAutoPlay = action(u'开始播放',
-                         functools.partial(self._startTimer), None,
-                         icon='start_play', tip='Start Auto Play', enabled=False)
+        toggleAutoPlay = action(
+            u'播放/停止切换',
+            self.toggleAutoPlay,
+            shortcuts.get('toggle_play'),
+            'start_play',
+            'Toggle auto play',
+            enabled=False
+        )
+        toggleAutoPlay.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.shortcutToggleAutoPlay = QtGui.QShortcut(QtGui.QKeySequence(shortcuts.get('toggle_play')), self)
+        self.shortcutToggleAutoPlay.setContext(Qt.ShortcutContext.WindowShortcut)
+        self.shortcutToggleAutoPlay.activated.connect(self.handleToggleAutoPlayShortcut)
 
         save = action(u'保存', self.saveFile, shortcuts['save'], 'save',
                       'Save labels to file', enabled=False)
@@ -228,9 +236,18 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                           shortcuts['edit_polygon'], 'edit',
                           'Move and edit polygons', enabled=True)
 
-        delete = action(u'删除多边形', self.deleteSelectedShape,
-                        shortcuts['delete_polygon'], 'cancel',
+        delete = action(u'删除多边形', self.deleteSelectedByContext,
+                        [shortcuts['delete_polygon'], 'Backspace'], 'cancel',
                         'Delete', enabled=False)
+        delete.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        simplifyPoints = action(
+            u'简化轮廓点',
+            self.simplifySelectedPolygonPoints,
+            shortcuts.get('simplify_points'),
+            'apply',
+            'Simplify selected polygon points',
+            enabled=False
+        )
         menu_copy = action(u'复制多边形', self.copySelectedShape,
                       shortcuts['duplicate_polygon'], 'copy',
                       'Create a duplicate of the selected polygon',
@@ -400,6 +417,14 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                       'edit', 'Modify the label of the selected polygon',
                       enabled=False)
         self.editButton.setDefaultAction(edit)
+        editAssistMode = action(
+            u'编辑模式',
+            self.toggleEditingAssistMode,
+            icon='edit',
+            tip='启用后减少编辑过程中的确认步骤',
+            checkable=True,
+            enabled=True,
+        )
 
         shapeLineColor = action(
             u'多边形线条颜色', self.chshapeLineColor, icon='color-line',
@@ -423,6 +448,9 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             save=save, saveAs=saveAs, open=open_, close=close,
             lineColor=color1, fillColor=color2,
             delete=delete, edit=edit, copy=menu_copy,
+            editAssistMode=editAssistMode,
+            simplifyPoints=simplifyPoints,
+            toggleAutoPlay=toggleAutoPlay,
             undoLastPoint=undoLastPoint, undo=undo,
             createMode=createMode, editMode=editMode,
             shapeLineColor=shapeLineColor, shapeFillColor=shapeFillColor,
@@ -431,17 +459,17 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             zoomActions=zoomActions,
             fileMenuActions=(open_, opendir, save, saveAs, close, quit),
             tool=(),
-            editMenu=(edit, menu_copy, delete, None,
+            editMenu=(editAssistMode, None, edit, menu_copy, delete, simplifyPoints, None,
                       undo, undoLastPoint, None,
                       copyShapesToClipboard, pasteShapesFromClipboard, selectAllPolygons, None,
                       color1, color2),
             menu=(
                 createMode, editMode, edit, menu_copy,
-                delete, shapeLineColor, shapeFillColor,
+                delete, simplifyPoints, shapeLineColor, shapeFillColor,
                 undo, undoLastPoint,
             ),
             onLoadActive=(close, createMode, editMode,
-                          openPrevImg, openNextImg, stopAutoPlay, startAutoPlay),
+                          openPrevImg, openNextImg, toggleAutoPlay),
 
             onShapesPresent=(saveAs, hideAll, showAll, hideOneType_AiPrediction, showOneType_AiPrediction,
                              hideOneType_humanLabel, showOneType_humanLabel,
@@ -450,6 +478,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                              changePolygonLine2Wide,
                              hideVertexes,
                              multiColorShape,
+                             simplifyPoints,
                              usePredictionAsAnnotation, useAiApproximate, useAiAutoDoppler, useAiImageCLAHE, showHeatMapImage),
         )
         self.menu_ai = QtWidgets.QMenu(u'AI')
@@ -482,7 +511,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         addActions(self.menus.menu_ai,
                    (useAiPredictor, useAiApproximate, useAiAutoDoppler, usePredictionAsAnnotation,
                     useAiImageCLAHE, showHeatMapImage, None, ai_setting, None))
-        addActions(self.menus.menu_play, (openPrevImg, openNextImg, startAutoPlay, stopAutoPlay,
+        addActions(self.menus.menu_play, (openPrevImg, openNextImg, toggleAutoPlay,
                                           timer_interval_setting, None))
         self.menus.file.aboutToShow.connect(self.updateFileMenu)
 
@@ -497,15 +526,18 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             self.actions.tool = (
                 open_, opendir, openNextImg, openPrevImg, save,
                 None, createMode, menu_copy, delete, editMode, undo, None,
-                zoomIn, zoom, zoomOut, fitWindow, fitWidth, None, usePredictionAsAnnotation, startAutoPlay, stopAutoPlay)
+                zoomIn, zoom, zoomOut, fitWindow, fitWidth, None, usePredictionAsAnnotation, toggleAutoPlay)
         else:
             self.actions.tool = (
                 open_, opendir, openNextImg, openPrevImg, save,
                 None, createMode, menu_copy, delete, editMode, undo, None,
-                zoomIn, zoom, zoomOut, fitWindow, fitWidth, None, startAutoPlay, stopAutoPlay)
+                zoomIn, zoom, zoomOut, fitWindow, fitWidth, None, toggleAutoPlay)
 
         self.statusBar().showMessage('%s started.' % __appname__)
         self.statusBar().show()
+        self.editModeStatusLabel = QtWidgets.QLabel()
+        self.statusBar().addPermanentWidget(self.editModeStatusLabel)
+        self.updateEditingModeStatus()
 
         # Application state.
         self.image = QtGui.QImage()
@@ -564,15 +596,35 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         if self._config['ai_config']['available'] and ai:
             self.menuBar().addMenu(self.menus.menu_ai)
 
+    def ensure_ai_model_profiles(self):
+        profile_fallback = copy.deepcopy(self._config.get('ai_config', {}))
+        ai_models = self._config.get('ai_models')
+        if not isinstance(ai_models, dict) or not ai_models:
+            ai_models = {'carotid': profile_fallback}
+            self._config['ai_models'] = ai_models
+        active_model = self._config.get('active_ai_model', 'carotid')
+        if active_model not in ai_models:
+            active_model = next(iter(ai_models.keys()))
+            self._config['active_ai_model'] = active_model
+        self._config['ai_config'].update(copy.deepcopy(ai_models[active_model]))
+
+    def get_active_ai_profile(self):
+        self.ensure_ai_model_profiles()
+        active_model = self._config['active_ai_model']
+        return active_model, self._config['ai_models'][active_model]
+
     def init_predictor(self):
         if self.ai_config['use_predictor'] and ai:
-            model_files = ai.get_model_files_path([self._config['ai_config']['model_file'],
-                                                   self._config['ai_config']['model_desc_file']])
+            active_model, profile = self.get_active_ai_profile()
+            model_files = ai.get_model_files_path([profile.get('model_file'),
+                                                   profile.get('model_desc_file')])
             logger.info(f"ai: files:{model_files}")
             self.predictor = ai.PredictImage(model_file=model_files[0],
                                              model_desc_file=model_files[1],
-                                             labellist=self._config['ai_config']['labellist'],
-                                             threshs=self._config['ai_config']['thresholds'])
+                                             labellist=profile.get('labellist', []),
+                                             threshs=profile.get('thresholds', []),
+                                             heatmap_target=profile.get('heatmap_target'))
+            logger.info(f"ai: active profile={active_model}")
         else:
             self.predictor = None
         self.contours = None
@@ -682,6 +734,30 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.actions.undoLastPoint.setEnabled(drawing)
         self.actions.undo.setEnabled(not drawing)
 
+    def simplifySelectedPolygonPoints(self):
+        point_cfg = self._config.get('point_edit_config', {})
+        min_point_distance = float(point_cfg.get('min_point_distance', 2.0))
+        rdp_epsilon = float(point_cfg.get('rdp_epsilon', 1.5))
+        max_passes = int(point_cfg.get('max_passes', 3))
+        epsilon_scale = float(point_cfg.get('epsilon_scale', 1.6))
+        changed, changed_shapes, reduced_total = self.canvas.simplifySelectedShapes(
+            min_point_distance=min_point_distance,
+            rdp_epsilon=rdp_epsilon,
+            max_passes=max_passes,
+            epsilon_scale=epsilon_scale,
+        )
+        if changed:
+            self.setDirty()
+            self.status(u"抽稀完成: {}个轮廓, 共减少{}个点".format(changed_shapes, reduced_total), 3000)
+        else:
+            self.status(u"当前选择无法继续抽稀，建议增大rdp_epsilon或min_point_distance", 3500)
+
+    def deleteSelectedByContext(self):
+        if self.canvas.deleteSelectedVertices():
+            self.setDirty()
+            return
+        self.deleteSelectedShape()
+
     def toggleDrawMode(self, edit=True):
         self.canvas.setEditing(edit)
         self.actions.createMode.setEnabled(edit)
@@ -767,13 +843,14 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             self._loadCaseImages(item)
         else:
             # It's a file item — switch folder if it belongs to a different case
+            filepath = case_path
             parent = item.parent()
             if parent is not None:
                 parent_path = parent.data(0, Qt.ItemDataRole.UserRole)
                 if parent_path and parent_path != self.lastOpenDir:
-                    self._loadCaseImages(parent)
+                    self._loadCaseImages(parent, load_file=filepath)
+                    return
             # Load the file
-            filepath = case_path
             if filepath.lower().endswith('.json'):
                 self.loadFile(filepath)
             elif filepath and filepath in self.imageList:
@@ -850,7 +927,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                         item.setSelected(False)
             except Exception as e:
                 print("shapesSelectionChanged:", e)
-        if len(self.canvas.selectedShapes) > 0:
+        if len(self.canvas.selectedShapes) > 0 or len(self.canvas.selectedVertices) > 0:
             self.actions.delete.setEnabled(True)
         else:
             self.actions.delete.setEnabled(False)
@@ -1023,7 +1100,19 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
 
     def scrollRequest(self, delta, orientation):
         units = - delta * 0.1  # natural scroll
-        bar = self.scrollBars[orientation]
+        vertical = Qt.Orientation.Vertical
+        horizontal = Qt.Orientation.Horizontal
+        bar = self.scrollBars.get(orientation)
+        if bar is None:
+            incoming_value = getattr(orientation, 'value', orientation)
+            vertical_value = getattr(vertical, 'value', vertical)
+            horizontal_value = getattr(horizontal, 'value', horizontal)
+            if incoming_value == vertical_value:
+                bar = self.scrollBars.get(vertical)
+            elif incoming_value == horizontal_value:
+                bar = self.scrollBars.get(horizontal)
+        if bar is None:
+            return
         bar.setValue(bar.value() + bar.singleStep() * units)
 
     def setZoom(self, value):
@@ -1114,6 +1203,46 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
     def _stopTimer(self):
         self.timer.stop()
 
+    def toggleAutoPlay(self, _value=False):
+        if self.timer.isActive():
+            self._stopTimer()
+            return
+        self._startTimer()
+
+    def handleToggleAutoPlayShortcut(self):
+        if hasattr(self, 'actions') and not self.actions.toggleAutoPlay.isEnabled():
+            return
+        self.toggleAutoPlay()
+
+    def updateEditingModeStatus(self):
+        if self.quick_edit_mode:
+            self.editModeStatusLabel.setText(u'编辑模式: 开启(自动保存)')
+        else:
+            self.editModeStatusLabel.setText(u'编辑模式: 关闭')
+
+    def toggleEditingAssistMode(self, checked=False):
+        checked = bool(checked)
+        if checked:
+            yes = QtWidgets.QMessageBox.StandardButton.Yes
+            no = QtWidgets.QMessageBox.StandardButton.No
+            msg = u'开启后，修改将自动保存修改，无法撤回。是否继续？'
+            answer = QtWidgets.QMessageBox.warning(
+                self,
+                u'编辑模式确认',
+                msg,
+                yes | no,
+                no,
+            )
+            if answer != yes:
+                self.actions.editAssistMode.blockSignals(True)
+                self.actions.editAssistMode.setChecked(False)
+                self.actions.editAssistMode.blockSignals(False)
+                self.quick_edit_mode = False
+                self.updateEditingModeStatus()
+                return
+        self.quick_edit_mode = checked
+        self.updateEditingModeStatus()
+
     def toggleTextOnPolygons(self):
         Shape.label_text_on_polygon = not Shape.label_text_on_polygon
         self.repaint()
@@ -1160,8 +1289,9 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.reloadCurrentImg()
 
     def toggleAiSetting(self):
-        wd = AiParameterWindow(self._config['ai_config'])
+        wd = AiParameterWindow(self._config)
         wd.exec()
+        self.ensure_ai_model_profiles()
         self.init_predictor()
         self.reloadCurrentImg()
 
@@ -1261,6 +1391,7 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         label_file = os.path.splitext(filename)[0] + '.json'
         if QtCore.QFile.exists(label_file) and \
                 LabelFile.isLabelFile(label_file):
+            loaded_from_label_file = False
             try:
                 self.labelFile = LabelFile(filename=label_file)
                 #for i in self.labelFile.shapes:
@@ -1271,44 +1402,63 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
                 if QtGui.QImage.fromData(self.labelFile.imageData).isNull():
                     raise LabelFileError(
                         'Failed loading image data from label file.')
+                loaded_from_label_file = True
             except LabelFileError as e:
-                self.errorMessage(
-                    'Error opening file',
-                    "<p><b>%s</b></p>"
-                    "<p>Make sure <i>%s</i> is a valid label file."
-                    % (e, label_file))
-                self.status("Error reading %s" % label_file)
-                return False
-            self.imageData = self.labelFile.imageData
-            self.imagePath = os.path.join(os.path.dirname(label_file),
-                                          self.labelFile.imagePath)
-            self.lineColor = QtGui.QColor(*self.labelFile.lineColor)
-            self.fillColor = QtGui.QColor(*self.labelFile.fillColor)
-            self.otherData = self.labelFile.otherData
+                logger.warn(f"label file load failed, fallback to image only: {e}")
+                self.status(u"标注文件异常，已降级为仅加载图像", 5000)
+                self.imageData, read_error = read(filename, None)
+                if self.imageData is None:
+                    self.errorMessage(
+                        'Error opening file',
+                        "<p><b>%s</b></p>"
+                        "<p>标签文件无效且原图读取失败: <i>%s</i></p>"
+                        % (e, read_error))
+                    self.status("Error reading %s" % label_file)
+                    return False
+                self.imagePath = filename
+                self.labelFile = None
+            if loaded_from_label_file:
+                self.imageData = self.labelFile.imageData
+                self.imagePath = os.path.join(os.path.dirname(label_file),
+                                              self.labelFile.imagePath)
+                self.lineColor = QtGui.QColor(*self.labelFile.lineColor)
+                self.fillColor = QtGui.QColor(*self.labelFile.fillColor)
+                self.otherData = self.labelFile.otherData
         else:
             # Load image:
             # read data first and store for saving into label file.
-            self.imageData = read(filename, None)
+            self.imageData, read_error = read(filename, None)
             if self.imageData is not None:
-                # the filename is image not JSON
-                self.imagePath = filename
+                self.imagePath = filename  # the filename is image not JSON
+            elif read_error:
+                self.errorMessage(
+                    'Error opening file',
+                    "<p><b>读取图像文件失败</b></p><p>{}</p>".format(read_error))
+                self.status("Error reading %s" % filename)
+                return False
             self.labelFile = None
-        if self.ai_config["clahe_on_show_image"]:
+        image = decode_image_data_with_fallback(self.imageData)
+        if self.ai_config["clahe_on_show_image"] and self.imageData is not None:
             image_copy = copy.deepcopy(self.imageData)
-            image = QtGui.QImage.fromData(ai.imagedata_ndarray2binary(ai.image_do_clahe(ai.imagedata_binary2ndarray(image_copy))))
-        else:
-            image = QtGui.QImage.fromData(self.imageData)
+            try:
+                image_clahe = ai.image_do_clahe(ai.imagedata_binary2ndarray(image_copy))
+                image = QtGui.QImage.fromData(ai.imagedata_ndarray2binary(image_clahe))
+            except Exception as e:
+                logger.warn(f"CLAHE preview fallback: {e}")
         if self.predictor:
-            epsilon = float(self._config['ai_config']['epsilon']) if self.ai_config['use_approximate'] else 0.0
+            _active_model, profile = self.get_active_ai_profile()
+            epsilon = float(profile.get('epsilon', 0.01)) if self.ai_config['use_approximate'] else 0.0
             self.contours = None
             try:
                 ret, val = self.predictor.process_predict(self.imageData, True, epsilon)  # 因为模型训练均采用了均衡化处理, 所以所有的预测也支持均衡化, 与显示的逻辑分开
             except Exception as e:
-                self.errorMessage(u"AI预测异常", u"请修改AI配置参数\n" + str(e))
-                return False
+                logger.warn(f"AI predict exception, fallback to image only: {e}")
+                self.status(u"AI预测异常，已降级为仅显示图像", 5000)
+                ret, val = -1, None
             if ret:
-               self.errorMessage(u"AI预测错误", u"请修改AI配置参数\n"+val)
-               return False
+               logger.warn(f"AI predict error, fallback to image only: {val}")
+               self.status(u"AI预测失败，已降级为仅显示图像", 5000)
+               self.contours = None
             else:
                 self.contours = val
 
@@ -1325,7 +1475,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         self.image = image
         self.filename = filename
         if self.predictor and self.ai_config["show_heatmap"]:
-            image = QtGui.QImage.fromData(ai.imagedata_ndarray2binary(self.predictor.get_heatmap()))
+            heatmap_binary = ai.imagedata_ndarray2binary(self.predictor.get_heatmap())
+            heatmap_image = QtGui.QImage.fromData(heatmap_binary) if heatmap_binary is not None else QtGui.QImage()
+            if not heatmap_image.isNull():
+                image = heatmap_image
 
         self.canvas.loadPixmap(QtGui.QPixmap.fromImage(image))
         if self.labelFile:
@@ -1424,10 +1577,10 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
             # At the start of current case — try previous case
             prev_case = self._getAdjacentCaseItem(-1)
             if prev_case:
-                self._loadCaseImages(prev_case)
-                # Load last image of previous case
-                if self.imageList:
-                    self.loadFile(self.imageList[-1])
+                prev_case_path = prev_case.data(0, Qt.ItemDataRole.UserRole)
+                prev_images = self.fileListWidget._case_images.get(prev_case_path, [])
+                if prev_images:
+                    self._loadCaseImages(prev_case, load_file=prev_images[-1])
             return
 
         filename = self.imageList[currIndex - 1]
@@ -1550,6 +1703,9 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
     def mayContinue(self):
         if not self.dirty:
             return True
+        if self.quick_edit_mode:
+            self.saveFile()
+            return not self.dirty
         mb = QtWidgets.QMessageBox
         msg = 'Save annotations to "{}" before closing?'.format(self.filename)
         answer = mb.question(self,
@@ -1595,18 +1751,19 @@ class MainWindow(QtWidgets.QMainWindow, WindowMixin):
         yes, no = QtWidgets.QMessageBox.StandardButton.Yes, QtWidgets.QMessageBox.StandardButton.No
         msg = 'You are about to permanently delete this polygon, ' \
               'proceed anyway?'
-        if yes == QtWidgets.QMessageBox.warning(self, 'Attention', msg,
-                                                yes | no):
-            count = len(self.canvas.selectedShapes)
-            for i in range(count):
-                logger.info("item in i={0} is going to be deleted".format(i))
-                self.canvas.selectedShape = self.canvas.selectedShapes[0]
-                self.remLabel(self.canvas.deleteSelected())
-            self.setDirty()
-            self.shapeSelectionChanged(False)  # disable delete/copy button
-            if self.noShapes():
-                for action in self.actions.onShapesPresent:
-                    action.setEnabled(False)
+        if not self.quick_edit_mode:
+            if yes != QtWidgets.QMessageBox.warning(self, 'Attention', msg, yes | no):
+                return
+        count = len(self.canvas.selectedShapes)
+        for i in range(count):
+            logger.info("item in i={0} is going to be deleted".format(i))
+            self.canvas.selectedShape = self.canvas.selectedShapes[0]
+            self.remLabel(self.canvas.deleteSelected())
+        self.setDirty()
+        self.shapeSelectionChanged(False)  # disable delete/copy button
+        if self.noShapes():
+            for action in self.actions.onShapesPresent:
+                action.setEnabled(False)
 
     def chshapeLineColor(self):
         color = self.colorDialog.getColor(
@@ -1730,9 +1887,21 @@ def inverted(color):
 def read(filename, default=None):
     try:
         with open(filename, 'rb') as f:
-            return f.read()
-    except Exception:
-        return default
+            return f.read(), None
+    except Exception as e:
+        return default, str(e)
 
 
-
+def decode_image_data_with_fallback(image_data):
+    image = QtGui.QImage.fromData(image_data) if image_data else QtGui.QImage()
+    if not image.isNull():
+        return image
+    if not image_data or not ai:
+        return image
+    try:
+        decoded = ai.imagedata_binary2ndarray(image_data)
+        image_binary = ai.imagedata_ndarray2binary(decoded)
+        return QtGui.QImage.fromData(image_binary)
+    except Exception as e:
+        logger.warn(f"decode fallback failed: {e}")
+        return image
